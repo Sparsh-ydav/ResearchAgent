@@ -79,7 +79,7 @@ export default async function ProjectPage({ params }: Params) {
             <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
                 <span className="font-medium">{m.users?.display_name || m.users?.email}</span>{" "}
-                <span className="text-sm text-slate-700">{m.users?.email}</span>
+                <span className="text-sm text-slate-700">{m.users?.email ?? "guest, no email"}</span>
               </span>
               <span className="rounded bg-slate-100 px-2 py-0.5 text-sm capitalize text-slate-800">{m.role}</span>
             </li>

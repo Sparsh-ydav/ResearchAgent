@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <Link href="/projects" className="text-lg font-bold text-slate-900">
               ResearchMate
             </Link>
-            {user && (
+            {user && !user.is_anonymous && (
               <nav aria-label="Account" className="flex items-center gap-4 text-sm">
                 <span className="text-slate-700">{user.email}</span>
                 <form action="/auth/signout" method="post">
@@ -33,6 +33,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                     Sign out
                   </button>
                 </form>
+              </nav>
+            )}
+            {user?.is_anonymous && (
+              <nav aria-label="Account" className="flex items-center gap-4 text-sm">
+                <span className="text-slate-700">Guest (temporary account in this browser)</span>
+                <Link href="/login" className="btn-secondary px-3 py-1">
+                  Sign in with email
+                </Link>
               </nav>
             )}
           </div>

@@ -15,6 +15,17 @@ Paper search, plagiarism checking and journal matching are out of scope.
 | 5 | Version history | Not started |
 | 6 | Viva voce package | Not started |
 
+## Sign-in is temporarily optional
+
+For now, nobody has to sign in. A visitor without a session gets an anonymous Supabase session, a temporary guest account tied to that browser, and lands straight on Projects. Row-level security and roles still apply, because guests are real Supabase users. Email sign-in at `/login` still works.
+
+Limits while this is on:
+- A guest account disappears if the browser's cookies are cleared, and its projects go with it.
+- Guests can't accept invites, because invites are bound to an email. The student signs in with the invited address instead; the invite page links to that.
+- On a hosted project, turn on **Authentication → Sign In / Providers → Allow anonymous sign-ins**. The local stack has it on in `supabase/config.jsonc`.
+
+To make sign-in mandatory again, set `REQUIRE_SIGN_IN=1` (or flip the default in [`src/lib/auth-mode.ts`](src/lib/auth-mode.ts)) and turn anonymous sign-ins off.
+
 ## Stack
 
 - Next.js 15 (App Router), TypeScript, Tailwind CSS 4
@@ -75,6 +86,7 @@ The fixed Bob token exists only in the dev seed. Real invite tokens are 32 rando
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser and server | Publishable key (or the legacy anon key). Safe to expose; RLS does the enforcement. |
 | `NEXT_PUBLIC_SITE_URL` | server | Base URL for invite and sign-in links. Default `http://localhost:3000`. |
 | `SUPABASE_SECRET_KEY` | E2E tests only | Secret key (or the legacy service_role key). The app does not use it yet. Never prefix it with `NEXT_PUBLIC_`. |
+| `REQUIRE_SIGN_IN` | middleware | Optional. `1` sends visitors without a session to `/login` instead of making them a guest. Default: off (temporary). |
 | `DISABLE_INVITE_EMAILS` | server | Optional. `1` shows invite links without emailing them. Playwright sets it for its own server. |
 
 Later features add `LLM_PROVIDER` / `LLM_API_KEY` (Feature 4, server only).

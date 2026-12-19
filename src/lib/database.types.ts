@@ -11,7 +11,7 @@ export type Database = {
   public: {
     Tables: {
       users: {
-        Row: { id: string; email: string; display_name: string; created_at: string };
+        Row: { id: string; email: string | null; display_name: string; created_at: string };
         Insert: never;
         Update: { display_name?: string };
         Relationships: [];

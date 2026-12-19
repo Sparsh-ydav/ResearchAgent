@@ -14,7 +14,8 @@ export default async function LoginPage({
 }) {
   const { next, error } = await searchParams;
   const { user } = await getUser();
-  if (user) redirect(safeNextPath(next, publicEnv.siteUrl()));
+  // Guests may still sign in with email; only real accounts skip this page.
+  if (user && !user.is_anonymous) redirect(safeNextPath(next, publicEnv.siteUrl()));
 
   return (
     <div className="mx-auto max-w-md">

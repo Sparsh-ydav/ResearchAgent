@@ -27,6 +27,18 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     );
   } else if (invite.status === "expired") {
     body = <p>This invite expired on {formatDateTime(invite.expires_at)}. Ask {invite.invited_by} to send a new one.</p>;
+  } else if (user.is_anonymous) {
+    body = (
+      <div className="space-y-4">
+        <p>
+          <strong>{invite.invited_by}</strong> has invited <strong>{invite.email}</strong> to join{" "}
+          <strong>{invite.project_title}</strong>. You&apos;re browsing as a guest, so sign in with that address to accept.
+        </p>
+        <Link href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`} className="btn-primary">
+          Sign in as {invite.email}
+        </Link>
+      </div>
+    );
   } else if (invite.email !== user.email?.toLowerCase()) {
     body = (
       <p>
