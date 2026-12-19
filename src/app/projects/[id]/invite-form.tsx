@@ -40,7 +40,9 @@ export function InviteForm({ projectId }: { projectId: string }) {
           state.link
             ? state.emailed
               ? `Invite emailed to ${state.email}. You can also share the link below.`
-              : `Invite created for ${state.email}, but the email couldn't be sent. Share the link below.`
+              : state.emailSkipped
+                ? `Invite created for ${state.email}. Share the link below.`
+                : `Invite created for ${state.email}, but the email couldn't be sent. Share the link below.`
             : undefined
         }
       />

@@ -4,7 +4,7 @@ import { createClient as createStandaloneClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
-import { publicEnv } from "@/lib/env";
+import { publicEnv, serverEnv } from "@/lib/env";
 import { friendlyDbError } from "@/lib/errors";
 import {
   inviteUrl,
@@ -60,7 +60,7 @@ export async function updateProject(
   return { saved: true };
 }
 
-export type InviteState = { error?: string; link?: string; email?: string; emailed?: boolean };
+export type InviteState = { error?: string; link?: string; email?: string; emailed?: boolean; emailSkipped?: boolean };
 
 export async function createInvite(projectId: string, _prev: InviteState, form: FormData): Promise<InviteState> {
   const email = normalizeEmail(form.get("email"));
@@ -74,6 +74,11 @@ export async function createInvite(projectId: string, _prev: InviteState, form: 
   if (error || !row) return { error: friendlyDbError(error, "We couldn't create the invite. Please try again.") };
 
   const link = inviteUrl(publicEnv.siteUrl(), row.token);
+
+  if (!serverEnv.inviteEmailsEnabled()) {
+    revalidatePath(`/projects/${projectId}`);
+    return { link, email, emailed: false, emailSkipped: true };
+  }
 
   // Email the student a magic link that signs them in and lands on the invite page. A standalone
   // client keeps this from touching the professor's own session cookies.

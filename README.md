@@ -24,7 +24,28 @@ Paper search, plagiarism checking and journal matching are out of scope.
 
 ## Setup
 
-You need Node 20 or later and Docker. Docker runs the local Supabase stack.
+You need Node 20 or later and a Supabase project. Use either a hosted project (no Docker) or the local stack.
+
+### Option A: hosted Supabase project (development only)
+
+Use a separate project for development. The seed creates test accounts, and the E2E tests create a new user on every run.
+
+1. Create a project at https://supabase.com/dashboard and note its project ref (the `xxxx` in `xxxx.supabase.co`).
+2. Copy `.env.example` to `.env.local`. Fill it in from Project Settings → API Keys and Data API: the project URL, the publishable key and the secret key.
+3. Apply the schema. `db push` asks for the database password you set when creating the project.
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-ref>
+   npx supabase db push --include-seed   # leave off --include-seed if you don't want the demo accounts
+   ```
+4. Configure Auth in the dashboard:
+   - Under **Authentication → URL Configuration**, set Site URL to `http://localhost:3000`. Add `http://localhost:3000/**` to Redirect URLs.
+   - Under **Authentication → Emails → Magic Link**, paste the contents of [`supabase/templates/magic_link.html`](supabase/templates/magic_link.html).
+5. Run `npm install` and `npm run dev`, then open http://localhost:3000.
+
+Supabase's built-in email sender only delivers to members of your Supabase organization, and only a few emails per hour. To sign in with other addresses, configure custom SMTP (Authentication → Emails → SMTP). Invite links can always be copied from the project page, so invites don't depend on email.
+
+### Option B: local stack (Docker)
 
 ```bash
 npm install
@@ -50,14 +71,13 @@ The fixed Bob token exists only in the dev seed. Real invite tokens are 32 rando
 
 | Variable | Where it's used | Notes |
 |----------|-----------------|-------|
-| `NEXT_PUBLIC_SUPABASE_URL` | browser and server | Local: `http://127.0.0.1:54321` |
+| `NEXT_PUBLIC_SUPABASE_URL` | browser and server | Hosted: `https://<ref>.supabase.co`. Local: `http://127.0.0.1:54321` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser and server | Publishable key (or the legacy anon key). Safe to expose; RLS does the enforcement. |
 | `NEXT_PUBLIC_SITE_URL` | server | Base URL for invite and sign-in links. Default `http://localhost:3000`. |
 | `SUPABASE_SECRET_KEY` | E2E tests only | Secret key (or the legacy service_role key). The app does not use it yet. Never prefix it with `NEXT_PUBLIC_`. |
+| `DISABLE_INVITE_EMAILS` | server | Optional. `1` shows invite links without emailing them. Playwright sets it for its own server. |
 
 Later features add `LLM_PROVIDER` / `LLM_API_KEY` (Feature 4, server only).
-
-For a hosted Supabase project, add the site URL plus `<site>/**` to Auth → URL Configuration. Then set the Magic Link email template to the contents of [`supabase/templates/magic_link.html`](supabase/templates/magic_link.html).
 
 ## Tests
 
@@ -65,10 +85,10 @@ For a hosted Supabase project, add the site URL plus `<site>/**` to Auth → URL
 npm test            # Vitest unit tests (no services needed)
 npm run typecheck
 npm run lint
-npm run test:e2e    # Playwright; needs `npx supabase start` and .env.local
+npm run test:e2e    # Playwright; needs a Supabase project and .env.local
 ```
 
-Before the first E2E run, install the browser with `npx playwright install chromium`. Playwright starts `npm run dev` itself, or reuses one already on port 3000. The E2E tests create fresh users for each run, so they don't depend on seed data. To sign in, they mint a magic link with the admin API and open it through the real `/auth/confirm` route. Only the mailbox step is skipped.
+Locally, Playwright drives your installed Google Chrome. If you don't have Chrome, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium`. Playwright starts its own dev server on port 3100 (`E2E_PORT`) with invite emails turned off, so test users with fake addresses never get mail. The E2E tests create fresh users for each run, so they don't depend on seed data. To sign in, they mint a magic link with the admin API and open it through the real `/auth/confirm` route. Only the mailbox step is skipped.
 
 | Acceptance flow | Spec |
 |-----------------|------|

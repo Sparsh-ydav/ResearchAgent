@@ -10,3 +10,8 @@ export const publicEnv = {
     required("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
   siteUrl: () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/+$/, ""),
 };
+
+export const serverEnv = {
+  /** Set DISABLE_INVITE_EMAILS=1 to only show invite links (used by E2E so fake addresses never get mail). */
+  inviteEmailsEnabled: () => !["1", "true"].includes((process.env.DISABLE_INVITE_EMAILS ?? "").toLowerCase()),
+};
