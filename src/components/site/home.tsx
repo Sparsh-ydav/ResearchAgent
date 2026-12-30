@@ -2,18 +2,19 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DotFigure } from "./dot-figure";
-import { createField, type FieldState } from "./dot-field";
-import { FIGURE_COUNT, H, STUDIES, SWARMS, W, figure, network, overlap } from "./figures";
+import { FIGURE_COUNT, H, STUDIES, SWARMS, W, figure, network, overlap, type Dots } from "./figures";
+import { followPointer, liveDots, type LiveDots } from "./live-dots";
 
 /* ------------------------------------------------------------------ data */
 
 const WORDS = 5000;
-const TRAVEL_MS = 1900;
 
 type Label = [x: number, y: number, text: string];
 type Section = { name: string; figure: string; ask: string; caption: string; labels: Label[]; lines?: ReactNode };
 
 const { nodes, links } = network(1);
+/** Servers and browsers disagree on the last decimals of a cosine; the page has to match exactly. */
+const tenth = (n: number) => Math.round(n * 10) / 10;
 
 const SECTIONS: Section[] = [
   {
@@ -41,7 +42,7 @@ const SECTIONS: Section[] = [
     caption: "Each disc is a paper. Each line is one citing another. The colours are camps.",
     labels: [[520, 395, "Nobody works here yet"]],
     lines: links.map(([a, b], i) => (
-      <line key={i} x1={nodes[a].x} y1={nodes[a].y} x2={nodes[b].x} y2={nodes[b].y} strokeWidth={1.2} opacity={0.45} />
+      <line key={i} x1={tenth(nodes[a].x)} y1={tenth(nodes[a].y)} x2={tenth(nodes[b].x)} y2={tenth(nodes[b].y)} strokeWidth={1.2} opacity={0.45} />
     )),
   },
   {
@@ -137,83 +138,40 @@ const IN_THE_WORKS = ["live drafting", "comments in the margin", "AI edits a pro
 
 /* ---------------------------------------------------------------- figure */
 
+const drawn = new Map<number, Dots>();
+/** A section's figure at one dot per word, worked out the first time it is needed. */
+function words(kind: number): Dots {
+  if (!drawn.has(kind)) drawn.set(kind, figure(kind, WORDS));
+  return drawn.get(kind)!;
+}
+
 /** The living figure. Everything it draws is decoration for the text beside it, so it is hidden from readers. */
-function LiveFigure({ open, still }: { open: number; still: boolean }) {
+function LiveFigure({ open }: { open: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const field = useRef<ReturnType<typeof createField>>(null);
-  const state = useRef<FieldState>({ t: 1, time: 0, probe: [0, 0, 0] });
+  const field = useRef<LiveDots | null>(null);
   const shown = useRef(FIGURE_COUNT - 1); // opens as a bibliography, then flies into the first figure
-  const quiet = useRef(still);
-  const wake = useRef<() => void>(() => {});
   const [flat, setFlat] = useState(false);
 
   useEffect(() => {
-    const cv = canvas.current!;
-    field.current = createField(cv, frame.current!, WORDS, shown.current);
-    if (!field.current) {
+    const live = liveDots(canvas.current!, frame.current!, words(shown.current));
+    if (!live) {
       setFlat(true);
       return;
     }
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-    let raf = 0;
-    let last = 0;
-    let visible = true;
-    let target = 0;
-    const loop = (now: number) => {
-      const s = state.current;
-      const dt = Math.min(now - (last || now), 50);
-      last = now;
-      const calm = reduce.matches || quiet.current;
-      s.t = reduce.matches ? 1 : Math.min(1, s.t + dt / TRAVEL_MS);
-      if (!calm) s.time += dt / 1000;
-      s.probe[2] += ((calm ? 0 : target) - s.probe[2]) * 0.14;
-      field.current!.paint(s);
-      raf = visible && (!calm || s.t < 1 || s.probe[2] > 0.01) ? requestAnimationFrame(loop) : 0;
-    };
-    wake.current = () => {
-      if (!raf) {
-        last = 0;
-        raf = requestAnimationFrame(loop);
-      }
-    };
-    const stage = cv.parentElement!;
-    const move = (e: PointerEvent) => {
-      const box = cv.getBoundingClientRect();
-      state.current.probe[0] = e.clientX - box.left;
-      state.current.probe[1] = e.clientY - box.top;
-      target = e.pointerType === "mouse" ? 1 : 0;
-    };
-    const leave = () => (target = 0);
-    stage.addEventListener("pointermove", move);
-    stage.addEventListener("pointerleave", leave);
-    const resize = new ResizeObserver(() => wake.current());
-    resize.observe(cv);
-    const seen = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) wake.current();
-    });
-    seen.observe(cv);
+    field.current = live;
+    const unfollow = followPointer(canvas.current!.parentElement!, live);
     return () => {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      wake.current = () => {};
-      stage.removeEventListener("pointermove", move);
-      stage.removeEventListener("pointerleave", leave);
-      resize.disconnect();
-      seen.disconnect();
+      unfollow();
+      live.stop();
     };
   }, []);
 
   useEffect(() => {
-    if (shown.current !== open) {
-      field.current?.go(shown.current, open);
-      state.current.t = 0;
-      shown.current = open;
-    }
-    quiet.current = still;
-    wake.current();
-  }, [open, still]);
+    if (shown.current === open) return;
+    field.current?.go(words(shown.current), words(open));
+    shown.current = open;
+  }, [open]);
 
   const section = SECTIONS[open];
   return (
@@ -284,7 +242,6 @@ export default function HomePage({
   initialSection?: number;
 }) {
   const [open, setOpen] = useState(initialSection);
-  const [still, setStill] = useState(false);
   const [forged, setForged] = useState(false);
   const section = SECTIONS[open];
   const guestHref = allowGuests ? projectsHref : null;
@@ -296,10 +253,6 @@ export default function HomePage({
           ResearchMate
         </a>
         <nav aria-label="Main" className="flex items-center gap-x-6">
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 max-sm:hidden">
-            <input type="checkbox" className="size-5 accent-ink" checked={still} onChange={(e) => setStill(e.target.checked)} />
-            Hold still
-          </label>
           <a href={projectsHref} className="btn-secondary">
             Your projects
           </a>
@@ -315,7 +268,7 @@ export default function HomePage({
           <p className="giant giant-back" aria-hidden="true">
             Defend <span className="max-lg:block">every</span>
           </p>
-          <LiveFigure open={open} still={still} />
+          <LiveFigure open={open} />
           <p className="giant giant-front" aria-hidden="true">
             word.
           </p>
@@ -346,10 +299,6 @@ export default function HomePage({
               </label>
             ))}
           </div>
-          <label className="mt-8 flex min-h-11 w-fit cursor-pointer items-center gap-2 sm:hidden">
-            <input type="checkbox" className="size-5 accent-ink" checked={still} onChange={(e) => setStill(e.target.checked)} />
-            Hold still
-          </label>
         </fieldset>
 
         {/* ---------------------------------------------------- table 1 */}

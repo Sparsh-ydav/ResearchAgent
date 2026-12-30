@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { formatDate } from "@/lib/format";
-import { FigureImage } from "@/components/site/dot-figure";
+import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -50,7 +50,7 @@ export default async function ProjectsPage() {
             ({ role, projects: p }) =>
               p && (
                 <li key={p.id} className="toc-row">
-                  <FigureImage {...figureForId(p.id)} size="small" className="h-auto w-full" />
+                  <FigureImage {...figureForId(p.id)} size="small" />
                   <h2 className="min-w-0 font-display text-[clamp(25px,calc(var(--u)*2.9),52px)] font-bold leading-[1.02] tracking-[-0.035em] [overflow-wrap:anywhere]">
                     <Link href={`/projects/${p.id}`} className="hover:text-blue">
                       {p.title}

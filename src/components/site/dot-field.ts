@@ -1,9 +1,9 @@
-import { H, PIGMENTS, W, figure, type Dots } from "./figures";
+import { H, PIGMENTS, W, type Dots } from "./figures";
 
 const VERTEX = `#version 300 es
 in vec2 from; in vec2 to; in vec2 size; in vec2 tint; in float seed;
 uniform vec4 box;      // figure box in css px: left, top, scale, dpr
-uniform vec2 res; uniform float t; uniform float time; uniform vec3 probe;
+uniform vec2 res; uniform float t; uniform float time; uniform vec3 probe; uniform float reach;
 uniform vec3 pigments[5];
 out vec3 col; out float px;
 void main(){
@@ -15,7 +15,7 @@ void main(){
   vec2 q=box.xy+p*box.z;
   // The pointer is a probe: dots make room for it.
   vec2 away=q-probe.xy; float dist=length(away)+.001;
-  q+=away/dist*exp(-dist*dist/7200.)*44.*probe.z;
+  q+=away/dist*exp(-dist*dist/(2.*reach*reach))*reach*.7333*probe.z;
   float r=mix(size.x,size.y,e)*box.z;
   px=max(r,.55)*2.*box.w+1.5;
   gl_PointSize=px;
@@ -29,8 +29,10 @@ void main(){ float a=clamp((.5-length(gl_PointCoord-.5))*px-.25,0.,1.); o=vec4(c
 export type FieldState = { t: number; time: number; probe: [number, number, number] };
 
 /** GPU dots that travel between figures. Returns null when WebGL2 is unavailable. */
-export function createField(canvas: HTMLCanvasElement, frame: HTMLElement, n: number, first: number) {
-  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+export function createField(canvas: HTMLCanvasElement, frame: HTMLElement, first: Dots, reach: number) {
+  const n = first.x.length;
+  // No depth or stencil buffer: nothing here uses them, and they take memory on every frame.
+  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return null;
   const program = gl.createProgram();
   for (const [type, source] of [
@@ -51,11 +53,6 @@ export function createField(canvas: HTMLCanvasElement, frame: HTMLElement, n: nu
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-  const cache = new Map<number, Dots>();
-  const get = (kind: number) => {
-    if (!cache.has(kind)) cache.set(kind, figure(kind, n));
-    return cache.get(kind)!;
-  };
   const seeds = Float32Array.from({ length: n }, (_, i) => (i * 0.61803398875) % 1);
   const buffers = Object.fromEntries(
     (["from", "to", "size", "tint", "seed"] as const).map((name) => {
@@ -86,8 +83,9 @@ export function createField(canvas: HTMLCanvasElement, frame: HTMLElement, n: nu
     PIGMENTS.flatMap((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)),
   );
 
-  const go = (a: number, b: number) => {
-    const [from, to] = [get(a), get(b)];
+  gl.uniform1f(loc("reach"), reach);
+
+  const go = (from: Dots, to: Dots) => {
     upload("from", pair(from.x, from.y));
     upload("to", pair(to.x, to.y));
     upload("size", pair(from.r, to.r));
@@ -116,5 +114,6 @@ export function createField(canvas: HTMLCanvasElement, frame: HTMLElement, n: nu
     gl.uniform3f(at.probe, ...probe);
     gl.drawArrays(gl.POINTS, 0, n);
   };
-  return { go, paint };
+  const free = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return { go, paint, free };
 }

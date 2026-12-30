@@ -25,10 +25,11 @@ Sign-in is optional for now. A visitor without a session gets a temporary guest 
 
 - `figures.ts`: the eight figures, computed from a seed. Each project gets its own figure and colour order from its id.
 - `dot-field.ts`: the WebGL dots on the front page. Without WebGL2 the page shows still figures instead.
+- `live-dots.ts`: the shared movement for every live figure. It pauses off screen and in hidden tabs.
 - `dot-figure.tsx`: still figures. App pages load them from `/figure/<kind>-<seed>-<large|small>.svg`, which is public, holds no user data and is cached for good.
 - `home.tsx`, `site.css`: the front page, and the type, colour and layout rules shared with the app screens.
 
-All motion stops under `prefers-reduced-motion` or the "Hold still" switch.
+Every large figure drifts and makes room for the mouse, and the small ones on the projects page do while hovered. All motion is off under `prefers-reduced-motion`.
 
 The type is STIX Two Text, drawn for scientific publishing, with Schibsted Grotesk for reading. Both are served from the app.
 
