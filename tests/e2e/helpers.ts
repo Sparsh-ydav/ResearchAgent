@@ -36,3 +36,25 @@ export async function newUserPage(browser: Browser, email: string, next?: string
   await signIn(page, email, next);
   return page;
 }
+
+/** A new project with a professor and a student who has accepted the invite, both on its page. */
+export async function createProjectWithStudent(browser: Browser, title = `Project ${Date.now()}`) {
+  const profEmail = uniqueEmail("prof");
+  const studentEmail = uniqueEmail("student");
+
+  const prof = await newUserPage(browser, profEmail, "/projects/new");
+  await prof.getByLabel("Title").fill(title);
+  await prof.getByRole("button", { name: "Create project" }).click();
+  await expect(prof.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  const projectPath = new URL(prof.url()).pathname;
+
+  await prof.getByLabel("Student's email").fill(studentEmail);
+  await prof.getByRole("button", { name: "Send invite" }).click();
+  const invitePath = new URL(await prof.getByTestId("invite-link").inputValue()).pathname;
+
+  const student = await newUserPage(browser, studentEmail, invitePath);
+  await student.getByRole("button", { name: "Accept invitation" }).click();
+  await expect(student).toHaveURL(projectPath);
+
+  return { prof, student, profEmail, studentEmail, title, projectPath, projectId: projectPath.split("/").pop()! };
+}

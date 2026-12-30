@@ -1,0 +1,70 @@
+-- Shared by every test file (\ir setup.psql, inside its transaction, so it all rolls back).
+--
+-- People: prof and student belong to project 'p'. outsider is the professor of another project,
+-- 'q', whose student is other_student. guest is an anonymous account. anon is nobody at all.
+create schema tests;
+grant usage on schema tests to anon, authenticated;
+
+create table tests.vars (key text primary key, value text);
+grant select, insert, update on tests.vars to anon, authenticated;
+
+create function tests.val(p_key text) returns text language sql stable as
+  $$ select value from tests.vars where key = p_key $$;
+create function tests.id(p_key text) returns uuid language sql stable as
+  $$ select value::uuid from tests.vars where key = p_key $$;
+create function tests.keep(p_key text, p_value text) returns void language sql as
+  $$ insert into tests.vars values (p_key, p_value) on conflict (key) do update set value = excluded.value $$;
+
+-- What PostgREST, Storage and Realtime do before running a query for someone.
+create function tests.sign_in(p_who text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', case when p_who = 'anon' then '{"role": "anon"}'
+    else json_build_object('role', 'authenticated', 'sub', tests.val(p_who), 'is_anonymous', p_who = 'guest')::text end, true);
+  perform set_config('role', case when p_who = 'anon' then 'anon' else 'authenticated' end, true);
+end $$;
+
+create function tests.as_owner() returns void language plpgsql as $$
+begin
+  perform set_config('role', 'postgres', true);
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+create function tests.add_user(p_who text) returns void language plpgsql as $$
+declare v_id uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, aud, role, email, is_anonymous)
+  values (v_id, 'authenticated', 'authenticated', case when p_who <> 'guest' then p_who || '-' || v_id || '@db.researchmate.test' end, p_who = 'guest');
+  perform tests.keep(p_who, v_id::text);
+  perform tests.keep(p_who || '_email', p_who || '-' || v_id || '@db.researchmate.test');
+end $$;
+
+create function tests.add_project(p_key text, p_prof text, p_student text) returns void language plpgsql as $$
+declare v_id uuid; v_token text;
+begin
+  perform tests.sign_in(p_prof);
+  v_id := public.create_project('Project ' || p_key, '', null, 'apa');
+  select token into v_token from public.create_invite(v_id, tests.val(p_student || '_email'));
+  perform tests.sign_in(p_student);
+  perform public.accept_invite(v_token);
+  perform tests.as_owner();
+  perform tests.keep(p_key, v_id::text);
+  perform tests.keep(p_key || '_section', (select id::text from public.sections where project_id = v_id and position = 2));
+end $$;
+
+-- A one-paragraph document, and the kind of step that would make it.
+create function tests.doc(p_text text) returns jsonb language sql immutable as $$
+  select jsonb_build_object('type', 'doc', 'content', jsonb_build_array(
+    jsonb_build_object('type', 'paragraph', 'content', jsonb_build_array(jsonb_build_object('type', 'text', 'text', p_text)))))
+$$;
+create function tests.steps(p_count integer default 1) returns jsonb language sql immutable as $$
+  select jsonb_agg(jsonb_build_object('stepType', 'replace', 'from', i, 'to', i)) from generate_series(1, p_count) i
+$$;
+
+-- As the Storage API stores a file for whoever is signed in.
+create function tests.upload(p_path text) returns void language sql as $$
+  insert into storage.objects (bucket_id, name, owner_id, metadata) values ('sources', p_path, auth.uid()::text, '{"mimetype": "application/pdf"}')
+$$;
+
+select tests.add_user(who) from unnest(array['prof', 'student', 'outsider', 'other_student', 'guest']) as who;
+select tests.add_project('p', 'prof', 'student');
+select tests.add_project('q', 'outsider', 'other_student');
