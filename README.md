@@ -9,7 +9,7 @@ Paper search, plagiarism checking and journal matching are out of scope.
 | # | Feature | Status |
 |---|---------|--------|
 | 1 | Auth & projects (magic link, projects, invites, RLS, hash-chained activity log) | Done |
-| 2 | Shared workspace (sections, Tiptap, realtime presence, sources, progress) | Not started |
+| 2 | Shared workspace (sections, Tiptap, realtime presence, sources, progress) | Done |
 | 3 | Anchored comments and notifications | Not started |
 | 4 | AI suggestions with professor approval | Not started |
 | 5 | Version history | Not started |
@@ -33,21 +33,53 @@ Every large figure drifts and makes room for the mouse, and the small ones on th
 
 The type is STIX Two Text, drawn for scientific publishing, with Schibsted Grotesk for reading. Both are served from the app.
 
+## Workspace
+
+A project's page lists every section of the paper with its status, word count, last edit and who is viewing it. New projects start with eight standard sections. Any member can add sections, and move them with the buttons beside each one.
+
+| Page | What it does |
+|------|--------------|
+| `/projects/[id]` | Progress of every section, live |
+| `/projects/[id]/paper/[sectionId]` | Students write, with autosave. Professors read the same text live and change its status |
+| `/projects/[id]/sources` | PDFs, DOIs and web addresses. Professors approve or question each one, with a note |
+
+A section goes from not started to drafting, ready for review and approved. Only a professor can approve, and only the version they have on screen. Editing an approved section moves it back to drafting.
+
+### Live editing
+
+An edit is a list of steps, such as "insert this text here". The database keeps every step in one agreed order per section, and the browser code is in [`src/lib/sync/`](src/lib/sync/):
+
+1. The student's browser sends its steps one second after a pause, along with the version they were made on.
+2. If that is still the latest version, the database adds the steps and tells everyone who has the project open. If not, it refuses. The browser then fetches the steps it missed, replays its own on top, and tries again. Nothing is overwritten.
+3. Other browsers apply the announced steps. If they missed some, they fetch them. They also ask after every reconnection.
+
+What can go wrong, and what happens then:
+
+- **The answer to a save is lost.** Each open editor has its own client id. The next save is refused, and the fetched steps carry that id, so the browser sees that its edits arrived and doesn't send them twice.
+- **The connection drops.** The page says the text is not saved, and retries at growing intervals.
+- **The tab closes or crashes.** Unsent edits are kept in the browser's storage and replayed when the section is next opened there. A Web Lock marks the edits of a tab that is still open, so a second tab leaves them alone. Web Locks need HTTPS or localhost.
+- **Someone deletes the text a person is typing in.** The unsaved words are shown, to copy or dismiss.
+- **Stored text or an edit can't be read.** The page says so and stops, and saves nothing over it.
+
+The editor, the save action and the approval check share one schema (`src/lib/sync/schema.ts`), which also runs without a browser. Postgres can't apply steps, so the server works out the new text and the database stores it with them. Before an approval, the server rebuilds the text from the first step on, and refuses if the result differs from the stored text.
+
+Names of viewers come from the project's members. A member could still announce another member's id, so presence is a convenience and not evidence.
+
 ## Stack
 
 - Next.js 15 (App Router), TypeScript, Tailwind CSS 4
 - Supabase: Postgres, Auth, Realtime, Storage, Row Level Security (`@supabase/supabase-js`, `@supabase/ssr`; the `supabase` CLI is a dev dependency)
-- Tiptap (from Feature 2)
+- Tiptap 3 and `prosemirror-collab` for the shared editor
 - Vitest for logic, Playwright for the end-to-end acceptance flows
 
 ## Tests
 
-Unit tests (Vitest) cover validation, redirect safety, error messages, the figures and text contrast. End-to-end tests (Playwright) cover the acceptance flows.
+Unit tests (Vitest) cover validation, redirect safety, error messages, the figures, text contrast, word counts and the live editing logic, including two people editing at once, lost answers and reloads. End-to-end tests (Playwright) cover the acceptance flows.
 
 | Acceptance flow | Spec |
 |-----------------|------|
 | 1. Professor creates project → invites student → student accepts → both see it | `tests/e2e/01-project-invite.spec.ts` |
-| 2. Live edit → comment → reply → resolve | Feature 3 |
+| 2. Live edit → comment → reply → resolve | Live edit: `tests/e2e/02-workspace.spec.ts`. The rest: Feature 3 |
 | 3. AI suggestions approve/reject → document → viva AI log | Feature 6 |
 
 ## Schema
@@ -61,6 +93,11 @@ erDiagram
     USERS ||--o{ INVITES : "created_by / accepted_by"
     PROJECTS ||--o{ ACTIVITY_LOG : "hash chain per project"
     USERS ||--o{ ACTIVITY_LOG : actor
+    PROJECTS ||--o{ SECTIONS : has
+    SECTIONS ||--o{ SECTION_STEPS : "every edit, in order"
+    USERS ||--o{ SECTION_STEPS : author
+    PROJECTS ||--o{ SOURCES : has
+    USERS ||--o{ SOURCES : "uploaded_by / reviewed_by"
 
     USERS {
         uuid id PK
@@ -97,9 +134,44 @@ erDiagram
         text prev_hash
         text hash
     }
+    SECTIONS {
+        uuid id PK
+        uuid project_id FK
+        text title
+        int position
+        section_status status
+        jsonb content
+        int version
+        text steps_hash
+        int word_count
+        timestamptz last_edited_at
+        uuid last_edited_by FK
+    }
+    SECTION_STEPS {
+        bigint id PK
+        uuid section_id FK
+        int version
+        jsonb step
+        text client_id
+        uuid author_id FK
+    }
+    SOURCES {
+        uuid id PK
+        uuid project_id FK
+        source_kind kind
+        text title
+        text authors
+        int year
+        text link
+        text file_path
+        uuid uploaded_by FK
+        source_status status
+        text review_note
+        uuid reviewed_by FK
+    }
 ```
 
-Later features add `sections`, `section_versions`, `sources`, `comment_threads`, `comments` and `ai_suggestions`.
+Later features add `section_versions`, `comment_threads`, `comments` and `ai_suggestions`.
 
 ### Integrity rules
 
@@ -109,13 +181,19 @@ Later features add `sections`, `section_versions`, `sources`, `comment_threads`,
 - `activity_log` is append-only in three ways: there is no update or delete policy, table privileges are revoked, and a trigger raises on `UPDATE`, `DELETE` and `TRUNCATE`, even for the table owner.
 - Each log row stores `hash = sha256(prev_hash | canonical row)`, chained per project. `select * from verify_activity_chain('<project id>')` returns every broken link, so an empty result means the chain is intact. The viva package will print the latest hash to anchor it.
 - Invites are single use, bound to the invited email, and expire after 7 days. Only the token's hash is stored.
+- Clients only read `sections`, `section_steps` and `sources`. They write through `add_section`, `move_section`, `save_section_steps`, `set_section_status`, `add_source` and `review_source`, which check roles and write to the activity log like the functions above.
+- `section_steps` is append-only, like `activity_log`. `sections.steps_hash` fingerprints every step so far and is copied into the activity log.
+- The activity log gets one `section.edited` entry per person and section every 15 minutes. The steps themselves are all kept.
+- PDFs (up to 20 MB) are in a private Storage bucket. Only the project's members can open them, and nobody can replace or delete one through the API.
+- Live updates use a private Realtime topic per project, open to its members only. Browsers can announce who is viewing, but only the database can announce edits.
 
 ## Project layout
 
 ```
 src/app/                Next.js routes (login, auth/confirm, projects, invite)
-src/components/         shared UI and the figure kit
+src/components/         shared UI, the figure kit and the editor
 src/lib/                env, Supabase clients, validation, DB types
+src/lib/sync/           live editing: schema, sync, reload recovery, realtime
 supabase/migrations/    SQL schema, RLS, functions (one migration per feature)
 supabase/seed.sql       dev seed
 tests/unit/             Vitest

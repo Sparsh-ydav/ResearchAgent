@@ -1,0 +1,244 @@
+import { createClient } from "@supabase/supabase-js";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { newUserPage, uniqueEmail } from "./helpers";
+
+// Every test has its own project and people, so they can run side by side.
+test.describe.configure({ mode: "parallel" });
+
+const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
+
+async function apiAs(email: string) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const admin = createClient(url, process.env.SUPABASE_SECRET_KEY!, noSession);
+  await admin.auth.admin.createUser({ email, email_confirm: true });
+  const { data } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, noSession);
+  const { error } = await api.auth.verifyOtp({ token_hash: data.properties!.hashed_token, type: "email" });
+  if (error) throw error;
+  return api;
+}
+
+/** A project with a professor and a student, made without the screens that 01-project-invite covers. */
+async function createProject(browser: Browser, { professor = true } = {}) {
+  const [profEmail, studentEmail] = [uniqueEmail("prof"), uniqueEmail("student")];
+  const [prof, student] = await Promise.all([apiAs(profEmail), apiAs(studentEmail)]);
+  const { data: id, error } = await prof.rpc("create_project", { p_title: "Drought and soil", p_description: "", p_deadline: null, p_citation_style: "apa" });
+  if (error) throw error;
+  const { data: invite } = await prof.rpc("create_invite", { p_project_id: id, p_email: studentEmail });
+  await student.rpc("accept_invite", { p_token: invite![0].token });
+  const { data: sections } = await prof.from("sections").select("id, title").eq("project_id", id).order("position");
+  const path = (title: string) => `/projects/${id}/paper/${sections!.find((s) => s.title === title)!.id}`;
+
+  const home = `/projects/${id}`;
+  const [studentPage, profPage] = await Promise.all([
+    newUserPage(browser, studentEmail, home),
+    professor ? newUserPage(browser, profEmail, home) : (undefined as unknown as Page),
+  ]);
+  return { home, path, api: student, studentEmail, profEmail, studentPage, profPage };
+}
+
+const text = (page: Page) => page.locator(".ProseMirror");
+const saveStatus = (page: Page) => page.getByTestId("save-status");
+const row = (page: Page, title: string) => page.getByRole("list", { name: "Sections" }).getByRole("listitem").filter({ has: page.getByRole("link", { name: title, exact: true }) });
+
+/** Puts the cursor just after some text and types. */
+async function typeAfter(page: Page, anchor: string, words: string) {
+  await text(page).evaluate((root, wanted) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent!.indexOf(wanted);
+      if (at < 0) continue;
+      (root as HTMLElement).focus();
+      getSelection()!.collapse(node, at + wanted.length);
+      return;
+    }
+    throw new Error(`"${wanted}" not found`);
+  }, anchor);
+  await page.waitForTimeout(50); // the editor reads the selection from an event
+  await page.keyboard.type(words);
+}
+
+test("the student writes, the professor reads along but can't type, and each sees who is there", async ({ browser }) => {
+  const { path, home, studentPage: student, profPage: prof, studentEmail, profEmail } = await createProject(browser);
+  const studentName = studentEmail.split("@")[0];
+  const profName = profEmail.split("@")[0];
+  await expect(prof.getByRole("list", { name: "Sections" }).getByRole("listitem")).toHaveCount(8);
+
+  await student.goto(path("Introduction"));
+  await expect(row(prof, "Introduction")).toContainText(`Viewing now: ${studentName}`);
+  await prof.getByRole("link", { name: "Introduction" }).click();
+  await expect(prof.getByTestId("viewers")).toHaveText(`You, ${studentName}`);
+  await expect(student.getByTestId("viewers")).toHaveText(`You, ${profName}`);
+
+  await text(student).click();
+  await student.getByRole("button", { name: "Heading", exact: true }).click();
+  await student.keyboard.type("Why soil matters");
+  await student.keyboard.press("Enter");
+  await student.keyboard.type("Drought changes ");
+  await student.keyboard.press("Control+b");
+  await student.keyboard.type("everything");
+  await expect(text(prof).getByRole("heading", { name: "Why soil matters" })).toBeVisible({ timeout: 3000 });
+  await expect(text(prof).locator("strong")).toHaveText("everything", { timeout: 3000 });
+  await expect(prof.getByTestId("word-count")).toHaveText("6 words");
+  await expect(saveStatus(student)).toHaveText("Saved");
+
+  // The professor can't type, and has no tools for it.
+  await expect(prof.getByRole("toolbar")).toHaveCount(0);
+  await expect(text(prof)).toHaveAttribute("contenteditable", "false");
+  await text(prof).click();
+  await prof.keyboard.type("intruder");
+  await expect(text(prof)).not.toContainText("intruder");
+
+  await student.reload();
+  await expect(text(student)).toHaveText("Why soil mattersDrought changes everything");
+
+  // Back on the project page, the student is no longer shown as a reader of the section.
+  await student.getByRole("link", { name: "Drought and soil" }).click();
+  await expect(student).toHaveURL(home);
+  await expect(prof.getByTestId("viewers")).toHaveText("You");
+  await expect(row(student, "Introduction")).toContainText("Drafting");
+  await expect(row(student, "Introduction")).toContainText("6 words");
+  await expect(row(student, "Introduction")).toContainText(`by ${studentName}`);
+});
+
+test("two student sessions editing the same paragraph keep both edits, and deleted words are offered back", async ({ browser }) => {
+  const { path, studentPage: one } = await createProject(browser, { professor: false });
+  await one.goto(path("Methodology"));
+  await text(one).click();
+  await one.keyboard.type("We sampled the soil weekly.");
+  await one.keyboard.press("Enter");
+  await one.keyboard.type("Doomed sentence.");
+  await expect(saveStatus(one)).toHaveText("Saved");
+
+  const two = await one.context().newPage();
+  await two.goto(path("Methodology"));
+  await expect(text(two)).toContainText("Doomed sentence.");
+
+  await Promise.all([typeAfter(one, "We", " carefully"), typeAfter(two, "weekly", " for a year")]);
+  for (const page of [one, two]) {
+    await expect(text(page).locator("p").first()).toHaveText("We carefully sampled the soil weekly for a year.");
+    await expect(saveStatus(page)).toHaveText("Saved");
+  }
+
+  // Hold back the second session's save while the first deletes the paragraph it is typing in.
+  await two.route("**/paper/**", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await typeAfter(two, "Doomed", " but treasured");
+  await one.bringToFront();
+  await text(one).locator("p").nth(1).click({ clickCount: 3 });
+  await one.keyboard.press("Backspace");
+  await expect(saveStatus(one)).toHaveText("Saved");
+  await expect(two.getByTestId("lost-words")).toContainText("but treasured");
+  await expect(two.getByRole("button", { name: "Copy words" })).toBeVisible();
+  await two.getByRole("button", { name: "Dismiss" }).click();
+  await expect(two.getByTestId("lost-words")).toHaveCount(0);
+});
+
+test("a failed save says so and recovers, and unsent edits survive a reload", async ({ browser }) => {
+  const { path, studentPage: page } = await createProject(browser, { professor: false });
+  await page.goto(path("Results"));
+  await text(page).click();
+  await page.keyboard.type("Safe.");
+  await expect(saveStatus(page)).toHaveText("Saved");
+
+  const block = () => page.route("**/paper/**", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await block();
+  await page.keyboard.type(" Unsent.");
+  await expect(saveStatus(page)).toHaveText("Not saved, retrying…");
+  await page.unroute("**/paper/**");
+  await page.getByRole("button", { name: "Try now" }).click();
+  await expect(saveStatus(page)).toHaveText("Saved");
+
+  await block();
+  await page.keyboard.type(" Still here.");
+  await expect(saveStatus(page)).toHaveText("Not saved, retrying…");
+  await page.reload();
+  await expect(text(page)).toHaveText("Safe. Unsent. Still here.");
+
+  // A second tab doesn't take the first one's unsent edits.
+  const other = await page.context().newPage();
+  await other.goto(path("Results"));
+  await expect(text(other)).toHaveText("Safe. Unsent.");
+  await page.unroute("**/paper/**");
+  for (const tab of [page, other]) await expect(text(tab)).toHaveText("Safe. Unsent. Still here.", { timeout: 20_000 });
+  await expect(saveStatus(page)).toHaveText("Saved");
+
+  // Leaving at once, by a link, still saves.
+  await typeAfter(page, "Still here.", " Bye.");
+  await page.getByRole("link", { name: "Drought and soil" }).click();
+  await expect(text(other)).toHaveText("Safe. Unsent. Still here. Bye.");
+});
+
+test("sections can be added, and reordered with only the keyboard", async ({ browser }) => {
+  const { home, studentPage: page, profPage: prof } = await createProject(browser);
+  const titles = (p: Page) => p.getByRole("list", { name: "Sections" }).getByRole("heading", { level: 3 });
+
+  await page.getByLabel("Add a section").fill("Appendix");
+  await page.keyboard.press("Enter");
+  await expect(titles(page)).toHaveCount(9);
+  await expect(titles(prof)).toHaveCount(9);
+  await expect(page.getByLabel("Add a section")).toHaveValue("");
+
+  const up = page.getByRole("button", { name: "Move Introduction up" });
+  await up.focus();
+  await page.keyboard.press("Enter");
+  await expect(titles(page).first()).toHaveText("Introduction");
+  await expect(page.getByRole("status").filter({ hasText: "Introduction is now 1 of 9." })).toHaveCount(1);
+  await expect(up).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Move Introduction down" })).toBeFocused();
+  const order = ["Abstract", "Literature Review", "Introduction", "Methodology", "Results", "Discussion", "Conclusion", "References", "Appendix"];
+  await expect(titles(page)).toHaveText(order);
+  await expect(titles(prof)).toHaveText(order);
+  await page.goto(home);
+  await expect(titles(page)).toHaveText(order);
+});
+
+test("a section goes from draft to approved, and an edit reopens it", async ({ browser }) => {
+  const { path, studentPage: student, profPage: prof } = await createProject(browser);
+  await Promise.all([student.goto(path("Abstract")), prof.goto(path("Abstract"))]);
+  const status = (page: Page) => page.getByTestId("section-status");
+
+  await expect(status(student)).toHaveText("Not started");
+  await expect(prof.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await text(student).click();
+  await student.keyboard.type("Ready soon.");
+  await student.getByRole("button", { name: "Mark ready for review" }).click(); // saves first
+  await expect(status(prof)).toHaveText("Ready for review");
+  await expect(student.getByRole("button", { name: "Approve" })).toHaveCount(0);
+
+  await prof.getByRole("button", { name: "Send back to drafting" }).click();
+  await expect(status(student)).toHaveText("Drafting");
+  await student.getByRole("button", { name: "Mark ready for review" }).click();
+  await prof.getByRole("button", { name: "Approve" }).click();
+  await expect(status(student)).toHaveText("Approved");
+  await expect(prof.getByText("Changed to approved.")).toBeVisible();
+
+  await expect(student.getByText("This section is approved. If you change the text")).toBeVisible();
+  await typeAfter(student, "Ready soon.", " Or not.");
+  await expect(status(prof)).toHaveText("Drafting");
+  await expect(text(prof)).toHaveText("Ready soon. Or not.");
+});
+
+test("text that doesn't match its edits can't be approved, and damaged text doesn't break the page", async ({ browser }) => {
+  const { path, api, profPage: prof, studentPage: student } = await createProject(browser);
+  const id = (title: string) => path(title).split("/").pop()!;
+  const step = { stepType: "replace", from: 1, to: 1, slice: { content: [{ type: "text", text: "Honest" }] } };
+  const save = (title: string, content: unknown) =>
+    api.rpc("save_section_steps", { p_section_id: id(title), p_base_version: 0, p_client_id: "x", p_steps: [step], p_content: content });
+
+  await save("Results", { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Forged" }] }] });
+  await api.rpc("set_section_status", { p_section_id: id("Results"), p_status: "ready_for_review", p_version: 1 });
+  await prof.goto(path("Results"));
+  await prof.getByRole("button", { name: "Approve" }).click();
+  await expect(prof.getByText("doesn't match its recorded edits")).toBeVisible();
+  await expect(prof.getByTestId("section-status")).toHaveText("Ready for review");
+
+  await save("Discussion", { type: "doc", content: [{ type: "explosion" }] });
+  for (const page of [prof, student]) {
+    await page.goto(path("Discussion"));
+    await expect(page.getByText("The stored text of this section is damaged")).toBeVisible();
+    await expect(text(page)).toHaveCount(0);
+  }
+});

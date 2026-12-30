@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { formatDate } from "@/lib/format";
 import { SettingsForm } from "./settings-form";
 import { InviteForm } from "./invite-form";
+import { PaperProgress } from "./paper-progress";
 import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
 import { titleSize } from "@/components/sheet";
+import { memberName } from "@/lib/sections";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -43,6 +46,12 @@ export default async function ProjectPage({ params }: Params) {
     .select("role, joined_at, user_id, users(display_name, email)")
     .eq("project_id", id)
     .order("joined_at");
+
+  const { data: sections } = await supabase
+    .from("sections")
+    .select("id, title, status, word_count, last_edited_at, last_edited_by")
+    .eq("project_id", id)
+    .order("position");
 
   const myRole = members?.find((m) => m.user_id === user.id)?.role;
   const isProfessor = myRole === "professor";
@@ -82,6 +91,29 @@ export default async function ProjectPage({ params }: Params) {
       </div>
 
       <div className="grow bg-stock px-(--edge) py-14">
+        <section aria-labelledby="paper-heading" className="part mb-14">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-8">
+            <h2 id="paper-heading" className="part-title">
+              Paper
+            </h2>
+            <Link href={`/projects/${id}/sources`} className="btn-secondary">
+              Sources
+            </Link>
+          </div>
+          {sections ? (
+            <PaperProgress
+              projectId={id}
+              initial={sections}
+              members={(members ?? []).map((m) => ({ user_id: m.user_id, name: memberName(m.users) }))}
+              userId={user.id}
+            />
+          ) : (
+            <p role="alert" className="font-bold text-red-800">
+              We couldn&apos;t load the sections. Refresh to try again.
+            </p>
+          )}
+        </section>
+
         <div className="grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-[1.35fr_1fr]">
           <div className="grid min-w-0 grid-cols-1 gap-14">
             <section aria-labelledby="members-heading" className="part">
