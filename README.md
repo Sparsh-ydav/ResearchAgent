@@ -26,6 +26,19 @@ Limits while this is on:
 
 To make sign-in mandatory again, set `REQUIRE_SIGN_IN=1` (or flip the default in [`src/lib/auth-mode.ts`](src/lib/auth-mode.ts)) and turn anonymous sign-ins off.
 
+## Interface
+
+`/` is the public front page and needs no Supabase project. The rest of the app uses the same visual kit, in [`src/components/superui/`](src/components/superui/):
+
+- `inks.ts`: eight proofreader's marks and eight ink sets. Each project keeps one of each, chosen from its id. A unit test holds every ink pair to 4.5:1 contrast.
+- `proof-marks.tsx`: `Mark` and the tiled `MarkWall`.
+- `SuperUI.tsx`: the front page.
+- `superui.css`: type, colours, edges and motion. All motion stops under `prefers-reduced-motion` or the "Hold still" switch.
+
+Patterns stay on headers and edges. Forms, tables and body text sit on plain white plates.
+
+The fonts (Gasoek One, Schibsted Grotesk) are downloaded by `next/font` at build time and served from the app, so the build needs internet access.
+
 ## Stack
 
 - Next.js 15 (App Router), TypeScript, Tailwind CSS 4

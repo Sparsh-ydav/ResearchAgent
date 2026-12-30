@@ -34,7 +34,7 @@ export function ProjectFields({ defaults = {}, errors }: { defaults?: Defaults; 
 
       <div>
         <label htmlFor="description" className="label">
-          Description <span className="font-normal text-slate-600">(optional)</span>
+          Description <span className="font-normal">(optional)</span>
         </label>
         <textarea
           id="description"
@@ -56,7 +56,7 @@ export function ProjectFields({ defaults = {}, errors }: { defaults?: Defaults; 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="deadline" className="label">
-            Deadline <span className="font-normal text-slate-600">(optional)</span>
+            Deadline <span className="font-normal">(optional)</span>
           </label>
           <input
             id="deadline"

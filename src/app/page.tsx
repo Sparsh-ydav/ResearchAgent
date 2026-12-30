@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import SuperUI from "@/components/superui/SuperUI";
 
 export default function Home() {
-  redirect("/projects");
+  return <SuperUI />;
 }

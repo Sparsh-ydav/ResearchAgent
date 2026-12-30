@@ -1,53 +1,27 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Gasoek_One, Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
-import { getUser } from "@/lib/supabase/server";
+
+// Downloaded at build time and served from this site; browsers never contact Google.
+const display = Gasoek_One({ weight: "400", subsets: ["latin"], variable: "--font-gasoek" });
+const text = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-schibsted" });
 
 export const metadata: Metadata = {
   title: { default: "ResearchMate", template: "%s · ResearchMate" },
-  description: "Supervised research paper collaboration",
+  description: "One research paper, one student, one supervisor with a pen.",
 };
 
-export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const { user } = await getUser();
-
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${display.variable} ${text.variable}`}>
       <body className="min-h-screen">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-stock focus:px-4 focus:py-2 focus:font-bold"
         >
           Skip to main content
         </a>
-        <header className="border-b border-slate-300 bg-white">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-            <Link href="/projects" className="text-lg font-bold text-slate-900">
-              ResearchMate
-            </Link>
-            {user && !user.is_anonymous && (
-              <nav aria-label="Account" className="flex items-center gap-4 text-sm">
-                <span className="text-slate-700">{user.email}</span>
-                <form action="/auth/signout" method="post">
-                  <button type="submit" className="btn-secondary px-3 py-1">
-                    Sign out
-                  </button>
-                </form>
-              </nav>
-            )}
-            {user?.is_anonymous && (
-              <nav aria-label="Account" className="flex items-center gap-4 text-sm">
-                <span className="text-slate-700">Guest (temporary account in this browser)</span>
-                <Link href="/login" className="btn-secondary px-3 py-1">
-                  Sign in with email
-                </Link>
-              </nav>
-            )}
-          </div>
-        </header>
-        <main id="main" className="mx-auto max-w-5xl px-4 py-8">
-          {children}
-        </main>
+        {children}
       </body>
     </html>
   );

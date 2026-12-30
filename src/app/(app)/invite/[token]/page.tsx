@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/format";
 import { AcceptButton } from "./accept-button";
+import { WallPage } from "@/components/wall-page";
 
 export const metadata: Metadata = { title: "Project invitation" };
 
@@ -53,18 +54,15 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           <strong>{invite.invited_by}</strong> has invited you to join <strong>{invite.project_title}</strong> as a
           student.
         </p>
-        <p className="text-sm text-slate-700">This invite expires {formatDateTime(invite.expires_at)}.</p>
+        <p className="text-base">This invite expires {formatDateTime(invite.expires_at)}.</p>
         <AcceptButton token={token} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-lg">
-      <div className="card space-y-4">
-        <h1 className="text-2xl font-bold">Project invitation</h1>
-        {body}
-      </div>
-    </div>
+    <WallPage mark="space" title="You’re invited">
+      <div className="space-y-4 pr-4 text-lg">{body}</div>
+    </WallPage>
   );
 }

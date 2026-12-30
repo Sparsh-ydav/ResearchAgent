@@ -30,7 +30,7 @@ export function InviteForm({ projectId }: { projectId: string }) {
           {pending ? "Inviting…" : "Send invite"}
         </button>
       </form>
-      <p id="invite-hint" className="text-sm text-slate-700">
+      <p id="invite-hint" className="text-base">
         The link works once, only for this email address, and expires in 7 days.
       </p>
 
@@ -56,7 +56,7 @@ export function InviteForm({ projectId }: { projectId: string }) {
             id="invite-link"
             readOnly
             value={state.link}
-            className="input font-mono text-xs"
+            className="input "
             onFocus={(e) => e.currentTarget.select()}
             data-testid="invite-link"
           />
