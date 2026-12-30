@@ -4,6 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { normalizeLink } from "@/lib/sections";
+import { noteAtCursor } from "./notes";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false">
@@ -16,10 +17,10 @@ const letter = (text: string, className = "") => (
   </span>
 );
 
-type Tool = { name: string; face: React.ReactNode; on?: boolean; off?: boolean; run(): void };
+type Tool = { name: string; face?: React.ReactNode; on?: boolean; off?: boolean; run(): void };
 
-/** One stop in the tab order; arrow keys move between the buttons. */
-export function Toolbar({ editor, label }: { editor: Editor; label: string }) {
+/** One stop in the tab order; arrow keys move between the buttons. Readers get only the comment button. */
+export function Toolbar({ editor, label, canEdit, onComment }: { editor: Editor; label: string; canEdit: boolean; onComment(): void }) {
   const [current, setCurrent] = useState(0);
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState("");
@@ -38,11 +39,13 @@ export function Toolbar({ editor, label }: { editor: Editor; label: string }) {
       link: e.isActive("link"),
       undo: e.can().undo(),
       redo: e.can().redo(),
+      selected: !e.state.selection.empty,
+      note: noteAtCursor(e.state)?.name === "comment",
     }),
   });
 
   const act = () => editor.chain().focus();
-  const tools: Tool[] = [
+  const formatting: Tool[] = [
     { name: "Heading", face: letter("H", "font-bold"), on: now.heading, run: () => act().toggleHeading({ level: 2 }).run() },
     { name: "Subheading", face: letter("h", "font-bold"), on: now.subheading, run: () => act().toggleHeading({ level: 3 }).run() },
     { name: "Bold", face: letter("B", "font-bold"), on: now.bold, run: () => act().toggleBold().run() },
@@ -61,6 +64,10 @@ export function Toolbar({ editor, label }: { editor: Editor; label: string }) {
     },
     { name: "Undo", face: icon("M8 4 3.5 8.5 8 13M4 8.500h10a5.5 5.5 0 0 1 0 11H8"), off: !now.undo, run: () => act().undo().run() },
     { name: "Redo", face: icon("M16 4l4.5 4.500L16 13M20 8.500H10a5.5 5.5 0 0 0 0 11h6"), off: !now.redo, run: () => act().redo().run() },
+  ];
+  const tools: Tool[] = [
+    ...(canEdit ? formatting : []),
+    { name: now.note ? "Open comment" : "Comment", off: !now.selected && !now.note, run: onComment },
   ];
 
   function onKeyDown(event: KeyboardEvent) {
@@ -91,19 +98,19 @@ export function Toolbar({ editor, label }: { editor: Editor; label: string }) {
       <div ref={bar} role="toolbar" aria-label={label} onKeyDown={onKeyDown} className="flex flex-wrap">
         {tools.map(({ name, face, on, off, run }, i) => (
           <button
-            key={name}
+            key={i}
             type="button"
-            title={name}
-            aria-label={name}
+            title={face ? name : undefined}
+            aria-label={face ? name : undefined}
             aria-pressed={on}
             aria-disabled={off || undefined}
             tabIndex={i === current ? 0 : -1}
             onFocus={() => setCurrent(i)}
             onMouseDown={(event) => event.preventDefault()} // keep the selection in the text
             onClick={() => !off && run()}
-            className="tool"
+            className={face ? "tool" : "tool tool-word"}
           >
-            {face}
+            {face ?? name}
           </button>
         ))}
       </div>

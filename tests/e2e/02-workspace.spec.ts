@@ -83,11 +83,15 @@ test("the student writes, the professor reads along but can't type, and each see
   await expect(saveStatus(student)).toHaveText("Saved");
 
   // The professor can't type, and has no tools for it.
-  await expect(prof.getByRole("toolbar")).toHaveCount(0);
-  await expect(text(prof)).toHaveAttribute("contenteditable", "false");
+  await expect(prof.getByRole("button", { name: "Bold" })).toHaveCount(0);
+  await expect(text(prof)).toHaveAttribute("aria-readonly", "true");
   await text(prof).click();
   await prof.keyboard.type("intruder");
-  await expect(text(prof)).not.toContainText("intruder");
+  await prof.keyboard.press("Enter");
+  await prof.keyboard.press("Control+a");
+  await prof.keyboard.press("Backspace");
+  await prof.keyboard.press("Control+b");
+  await expect(text(prof)).toHaveText("Why soil mattersDrought changes everything");
 
   await student.reload();
   await expect(text(student)).toHaveText("Why soil mattersDrought changes everything");

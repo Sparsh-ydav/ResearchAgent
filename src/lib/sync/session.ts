@@ -37,6 +37,13 @@ export type Host = {
   busy?(): boolean;
 };
 
+/** An edit that is saved together with something else, such as a comment and the mark that anchors it. */
+export type Annotation = {
+  /** The steps, made on a document without unsent edits. Null if the passage is gone, "done" if an earlier try succeeded. */
+  build(state: EditorState): Step[] | "done" | null;
+  save(version: number, clientId: string, steps: Json[]): Promise<SaveResult>;
+};
+
 export type SessionOptions = {
   host: Host;
   fetchPage: FetchPage;
@@ -67,6 +74,10 @@ const MAX_SIZE = 500_000;
 
 /** ProseMirror's JSON holds objects without a prototype, which a server action can't be given. */
 const plain = (step: Step): Json => JSON.parse(JSON.stringify(step.toJSON()));
+
+/** The client id the collab plugin was made with. */
+const clientIdOf = (state: EditorState) =>
+  String((state.plugins.find((p) => "historyPreserveItems" in p.spec)!.spec as unknown as { config: { clientID: string } }).config.clientID);
 
 function within<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -100,6 +111,7 @@ export class SyncSession {
   private keepTimer?: ReturnType<typeof setTimeout>;
   private lastStatus = "";
   private settled: (() => void)[] = [];
+  private annotations: (Annotation & { finish(error: string | null): void })[] = [];
   private onIdle?: () => void;
 
   constructor(private options: SessionOptions) {
@@ -172,6 +184,18 @@ export class SyncSession {
     return !this.unsent().length;
   }
 
+  /**
+   * Saves an annotation through the same queue as edits, after any unsent ones. The marks appear when
+   * the server has them. Resolves to null, or to what went wrong; nothing is retried after that.
+   */
+  annotate(annotation: Annotation): Promise<string | null> {
+    if (this.ended || this.broken) return Promise.resolve("This page has stopped updating. Reload it and try again.");
+    return new Promise((finish) => {
+      this.annotations.push({ ...annotation, finish });
+      this.retry();
+    });
+  }
+
   /** Writes unsent edits to the browser's storage, or clears them if there are none. Returns false if that failed. */
   keepNow(): boolean {
     clearTimeout(this.keepTimer);
@@ -211,8 +235,9 @@ export class SyncSession {
     this.onIdle?.();
   }
 
-  private settle() {
+  private settle(problem = "This page has stopped updating. Reload it and try again.") {
     this.settled.splice(0).forEach((resolve) => resolve());
+    this.annotations.splice(0).forEach(({ finish }) => finish(problem));
   }
 
   private report() {
@@ -234,12 +259,12 @@ export class SyncSession {
     clearTimeout(this.wake);
     if (this.running || this.ended) return;
     const sendable = this.unsent().length > 0 && !this.refused;
-    if (this.broken || (!this.behind && !sendable)) {
+    if (this.broken || (!this.behind && !sendable && !this.annotations.length)) {
       this.settle();
       if (this.onIdle) this.end();
       return;
     }
-    const due = Math.max(this.retryAt, this.behind ? 0 : this.saveAt);
+    const due = Math.max(this.retryAt, this.behind || this.annotations.length ? 0 : this.saveAt);
     this.wake = setTimeout(() => void this.run(), Math.max(0, due - Date.now()));
   }
 
@@ -253,8 +278,12 @@ export class SyncSession {
             break;
           }
           await this.pull();
-        } else if (this.unsent().length && !this.refused && Date.now() >= this.saveAt) {
+        } else if (this.annotations.length && this.refused) {
+          this.annotations.splice(0).forEach(({ finish }) => finish("Your latest edits couldn't be saved, so this wasn't either."));
+        } else if (this.unsent().length && !this.refused && (this.annotations.length || Date.now() >= this.saveAt)) {
           await this.saveBatch();
+        } else if (this.annotations.length) {
+          await this.saveAnnotation();
         } else break;
       }
     } catch (error) {
@@ -271,7 +300,7 @@ export class SyncSession {
     this.failures++;
     this.retryAt = Date.now() + wait * (0.8 + Math.random() * 0.4);
     this.behind = true; // whatever we sent may have arrived
-    this.settle();
+    this.settle("We couldn't reach the server. Please try again.");
   }
 
   private async pull() {
@@ -291,6 +320,12 @@ export class SyncSession {
     this.report();
   }
 
+  private async catchUpTo(version: number) {
+    if (this.version >= version) return; // the missing steps were announced meanwhile
+    await this.pull();
+    if (this.version < version && !this.behind) throw new Error("Steps not available yet");
+  }
+
   private async saveBatch() {
     const { version } = this;
     const all = this.unsent();
@@ -301,7 +336,7 @@ export class SyncSession {
       if (steps.length && size > MAX_SIZE) break;
       steps.push(step);
     }
-    const clientId = String(sendableSteps(this.host.state())!.clientID);
+    const clientId = clientIdOf(this.host.state());
 
     // Keep them first: if this tab dies before the answer, the next one must know what was sent.
     this.keepNow();
@@ -315,16 +350,36 @@ export class SyncSession {
       return;
     }
     if (result.version < version) throw new PaperError("The server has an older version");
-    if (result.status === "conflict") {
-      if (this.version >= result.version) return; // the missing steps were announced meanwhile
-      await this.pull();
-      if (this.version < result.version && !this.behind) throw new Error("Steps not available yet");
-      return;
-    }
+    if (result.status === "conflict") return this.catchUpTo(result.version);
     if (this.version === version) this.receive(steps, steps.map(() => clientId));
     else if (this.version < result.version) this.behind = true;
     this.failures = 0;
     this.report();
+  }
+
+  /** Runs with no unsent edits. Anything typed while the server answers is replayed on top of the result. */
+  private async saveAnnotation() {
+    const { version } = this;
+    const [annotation] = this.annotations;
+    const steps = annotation.build(this.host.state());
+    const finish = (error: string | null) => {
+      this.annotations = this.annotations.filter((a) => a !== annotation);
+      annotation.finish(error);
+    };
+    if (!steps) return finish("That text was deleted. Select some other text.");
+    if (steps === "done") return finish(null);
+
+    // Not our own client id, which would confirm edits typed meanwhile.
+    const sender = `${clientIdOf(this.host.state())}+`;
+    const json = steps.map(plain);
+    const result = await within(annotation.save(version, sender, json));
+    if (this.ended) return;
+    if (result.status === "failed") throw new Error("Save failed");
+    if (result.status === "refused") return finish(result.message);
+    if (result.status === "conflict") return this.catchUpTo(result.version);
+    if (this.version === version && result.version === version + json.length && !this.host.busy?.()) this.receive(json, json.map(() => sender));
+    else if (this.version < result.version) this.behind = true;
+    finish(null);
   }
 
   /** Applies steps that follow our version, and replays unsent edits on top. */

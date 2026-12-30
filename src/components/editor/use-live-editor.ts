@@ -9,6 +9,7 @@ import { openPending, openState, redo, type Opening } from "@/lib/sync/open";
 import { PaperError, paperExtensions, parseDoc } from "@/lib/sync/schema";
 import { SyncSession, type SessionOptions, type SyncStatus } from "@/lib/sync/session";
 import { claimTab, finishInBackground, pendingStore, type Claim } from "@/lib/sync/tabs";
+import { notes, type NoteRef } from "./notes";
 
 /** Keeps one section well inside the 2 MB that save_section_steps() accepts. */
 const MAX_LENGTH = 500_000;
@@ -22,6 +23,8 @@ type Options = Pick<SessionOptions, "fetchPage" | "save"> & {
   attributes: Record<string, string>;
   onLost(text: string): void;
   onTooLong(): void;
+  onOpenNote(note: NoteRef): void;
+  onNoteShortcut(): void;
 };
 
 export type LiveEditor = {
@@ -82,14 +85,16 @@ export function useLiveEditor(options: Options): LiveEditor {
       const editor = new Editor({
         extensions: [
           ...paperExtensions,
+          notes({ canEdit, onOpen: (note) => latest.current.onOpenNote(note), onShortcut: () => latest.current.onNoteShortcut() }),
           Extension.create({
             name: "sync",
             addProseMirrorPlugins: () => [collab({ version, clientID: clientId }), guard(canEdit, () => latest.current.onTooLong())],
           }),
         ],
         content: doc.toJSON(),
-        editable: canEdit,
-        editorProps: { attributes },
+        // Readers get a cursor too, or they couldn't select text with the keyboard. guard() keeps the text as it is.
+        editable: true,
+        editorProps: { attributes, scrollThreshold: { top: 90, right: 0, bottom: 60, left: 0 }, scrollMargin: { top: 110, right: 0, bottom: 80, left: 0 } },
       });
       if (steps.length) editor.view.dispatch(redo(editor.state, steps));
       return editor;

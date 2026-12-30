@@ -10,7 +10,7 @@ Paper search, plagiarism checking and journal matching are out of scope.
 |---|---------|--------|
 | 1 | Auth & projects (magic link, projects, invites, RLS, hash-chained activity log) | Done |
 | 2 | Shared workspace (sections, Tiptap, realtime presence, sources, progress) | Done |
-| 3 | Anchored comments and notifications | Not started |
+| 3 | Anchored comments with unread badges | Done |
 | 4 | AI suggestions with professor approval | Not started |
 | 5 | Version history | Not started |
 | 6 | Viva voce package | Not started |
@@ -63,6 +63,15 @@ What can go wrong, and what happens then:
 
 The editor, the save action and the approval check share one schema (`src/lib/sync/schema.ts`), which also runs without a browser. Postgres can't apply steps, so the server works out the new text and the database stores it with them. Before an approval, the server rebuilds the text from the first step on, and refuses if the result differs from the stored text.
 
+### Comments
+
+Either person selects some text and presses Comment, or Control/Command + Alt + M. The professor's text has a cursor, so it can be selected with the keyboard, but nothing they type gets in.
+
+- A comment is tied to its words by a mark in the text that carries the thread's id, never by a position. The mark goes through the same step log as edits, but doesn't change the section's status or "last edited".
+- The mark and the comment are saved together, after the sender's unsent edits. What others are typing is left alone.
+- The quoted words are kept with the thread, so it still makes sense if they are deleted. Copied text doesn't take the comment along; text that is cut and pasted does.
+- Unread comments are counted on the projects page, the project page, the section and the thread. A comment counts as read once its thread is open and on screen.
+
 Names of viewers come from the project's members. A member could still announce another member's id, so presence is a convenience and not evidence.
 
 ## Stack
@@ -79,7 +88,7 @@ Unit tests (Vitest) cover validation, redirect safety, error messages, the figur
 | Acceptance flow | Spec |
 |-----------------|------|
 | 1. Professor creates project → invites student → student accepts → both see it | `tests/e2e/01-project-invite.spec.ts` |
-| 2. Live edit → comment → reply → resolve | Live edit: `tests/e2e/02-workspace.spec.ts`. The rest: Feature 3 |
+| 2. Live edit → comment → reply → resolve | `tests/e2e/04-comments.spec.ts` |
 | 3. AI suggestions approve/reject → document → viva AI log | Feature 6 |
 
 ## Schema
@@ -98,6 +107,10 @@ erDiagram
     USERS ||--o{ SECTION_STEPS : author
     PROJECTS ||--o{ SOURCES : has
     USERS ||--o{ SOURCES : "uploaded_by / reviewed_by"
+    SECTIONS ||--o{ COMMENT_THREADS : has
+    COMMENT_THREADS ||--o{ COMMENTS : has
+    USERS ||--o{ COMMENTS : author
+    COMMENT_THREADS ||--o{ COMMENT_READS : "seen by"
 
     USERS {
         uuid id PK
@@ -169,9 +182,29 @@ erDiagram
         text review_note
         uuid reviewed_by FK
     }
+    COMMENT_THREADS {
+        uuid id PK
+        uuid section_id FK
+        text quoted_text
+        uuid created_by FK
+        timestamptz resolved_at
+        uuid resolved_by FK
+    }
+    COMMENTS {
+        uuid id PK
+        uuid thread_id FK
+        uuid author_id FK
+        text body
+        timestamptz created_at
+    }
+    COMMENT_READS {
+        uuid thread_id PK
+        uuid user_id PK
+        timestamptz read_at
+    }
 ```
 
-Later features add `section_versions`, `comment_threads`, `comments` and `ai_suggestions`.
+Later features add `section_versions` and `ai_suggestions`.
 
 ### Integrity rules
 
@@ -184,6 +217,8 @@ Later features add `section_versions`, `comment_threads`, `comments` and `ai_sug
 - Clients only read `sections`, `section_steps` and `sources`. They write through `add_section`, `move_section`, `save_section_steps`, `set_section_status`, `add_source` and `review_source`, which check roles and write to the activity log like the functions above.
 - `section_steps` is append-only, like `activity_log`. `sections.steps_hash` fingerprints every step so far and is copied into the activity log.
 - The activity log gets one `section.edited` entry per person and section every 15 minutes. The steps themselves are all kept.
+- `comments` is append-only. Threads can be resolved and reopened by any member, and both are logged. A professor's comment may add its own mark to the text and change nothing else; the database checks that the words are the same.
+- When someone last read a thread (`comment_reads`) is visible only to them and is not logged.
 - PDFs (up to 20 MB) are in a private Storage bucket. Only the project's members can open them, and nobody can replace or delete one through the API.
 - Live updates use a private Realtime topic per project, open to its members only. Browsers can announce who is viewing, but only the database can announce edits.
 

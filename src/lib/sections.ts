@@ -17,6 +17,11 @@ export function memberName(user: { display_name: string; email: string | null } 
   return user?.display_name || user?.email || "Guest";
 }
 
+/** The name of someone who did something, even if they have left the project. */
+export function memberLabel(members: Member[], userId: string): string {
+  return members.find((m) => m.user_id === userId)?.name ?? "A former member";
+}
+
 /** Moves the item with this id by `delta` places. Returns null if it is already at that end. */
 export function moveItem<T extends { id: string }>(items: T[], id: string, delta: -1 | 1): { items: T[]; position: number } | null {
   const from = items.findIndex((item) => item.id === id);

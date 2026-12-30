@@ -3,13 +3,16 @@ import type { Database } from "@/lib/database.types";
 import type { Viewer } from "@/lib/sections";
 
 export type ChannelHandlers = {
-  /** `steps`, `sections` or `sources`. */
+  /** One of EVENTS. */
   onEvent(event: string, payload: unknown): void;
   /** Joined, for the first time or again. Broadcasts sent before this moment were missed. */
   onJoined(): void;
   onDropped?(): void;
   onPresence?(state: Record<string, unknown>): void;
 };
+
+/** What the database announces. */
+const EVENTS = ["steps", "sections", "sources", "comments"];
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -26,7 +29,7 @@ export function openProjectChannel(supabase: SupabaseClient<Database>, projectId
 
     const mine = supabase.channel(topic, { config: { private: true } });
     channel = mine;
-    for (const event of ["steps", "sections", "sources"]) {
+    for (const event of EVENTS) {
       mine.on("broadcast", { event }, ({ payload }) => handlers.onEvent(event, payload));
     }
     mine.on("presence", { event: "sync" }, () => handlers.onPresence?.(mine.presenceState()));

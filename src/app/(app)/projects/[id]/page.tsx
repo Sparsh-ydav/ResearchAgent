@@ -10,6 +10,7 @@ import { PaperProgress } from "./paper-progress";
 import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
 import { titleSize } from "@/components/sheet";
+import { countUnread } from "@/lib/comments";
 import { memberName } from "@/lib/sections";
 
 type Params = { params: Promise<{ id: string }> };
@@ -47,11 +48,14 @@ export default async function ProjectPage({ params }: Params) {
     .eq("project_id", id)
     .order("joined_at");
 
-  const { data: sections } = await supabase
-    .from("sections")
-    .select("id, title, status, word_count, last_edited_at, last_edited_by")
-    .eq("project_id", id)
-    .order("position");
+  const [{ data: sections }, { data: unread }] = await Promise.all([
+    supabase
+      .from("sections")
+      .select("id, title, status, word_count, last_edited_at, last_edited_by")
+      .eq("project_id", id)
+      .order("position"),
+    supabase.rpc("unread_comments"),
+  ]);
 
   const myRole = members?.find((m) => m.user_id === user.id)?.role;
   const isProfessor = myRole === "professor";
@@ -104,6 +108,7 @@ export default async function ProjectPage({ params }: Params) {
             <PaperProgress
               projectId={id}
               initial={sections}
+              initialUnread={countUnread(unread ?? [], "section_id")}
               members={(members ?? []).map((m) => ({ user_id: m.user_id, name: memberName(m.users) }))}
               userId={user.id}
             />

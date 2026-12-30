@@ -1,8 +1,29 @@
-import { getSchema } from "@tiptap/core";
+import { Mark, getSchema } from "@tiptap/core";
 import { Node, type Schema } from "@tiptap/pm/model";
 import { Step } from "@tiptap/pm/transform";
 import StarterKit from "@tiptap/starter-kit";
 import type { Json } from "@/lib/database.types";
+
+/**
+ * Ties a passage to something kept outside the text, by its id. The mark moves with the words.
+ * Several may overlap, and text typed at its edge stays outside it.
+ */
+const anchor = (name: string) =>
+  Mark.create({
+    name,
+    excludes: "",
+    inclusive: false,
+    keepOnSplit: false,
+    addAttributes: () => ({
+      id: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute(`data-${name}`),
+        renderHTML: ({ id }: Record<string, unknown>) => ({ [`data-${name}`]: id }),
+      },
+    }),
+    parseHTML: () => [{ tag: `span[data-${name}]` }],
+    renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
+  });
 
 /**
  * What a section may contain. The editor, the save action and the approval check all use this, so
@@ -23,6 +44,7 @@ export const paperExtensions = [
     trailingNode: false,
     underline: false,
   }),
+  anchor("comment"),
 ];
 
 export const paperSchema = getSchema(paperExtensions);

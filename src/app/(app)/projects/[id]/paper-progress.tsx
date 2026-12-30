@@ -6,6 +6,8 @@ import { addSection, moveSection } from "./paper/actions";
 import { StatusMark } from "@/components/editor/status-mark";
 import { useProjectChannel } from "@/components/editor/use-project-channel";
 import { FormStatus } from "@/components/form-status";
+import { UnreadBadge } from "@/components/unread";
+import { countUnread } from "@/lib/comments";
 import type { SectionStatus } from "@/lib/database.types";
 import { formatDateTime } from "@/lib/format";
 import { MAX_TITLE, moveItem, progressSummary, viewerNames, wordLabel, type Member } from "@/lib/sections";
@@ -20,11 +22,12 @@ export type SectionRow = {
   last_edited_by: string | null;
 };
 
-type Props = { projectId: string; initial: SectionRow[]; members: Member[]; userId: string };
+type Props = { projectId: string; initial: SectionRow[]; initialUnread: Record<string, number>; members: Member[]; userId: string };
 
 /** Every section of the paper with its progress, kept up to date, in an order anyone can change. */
-export function PaperProgress({ projectId, initial, members, userId }: Props) {
+export function PaperProgress({ projectId, initial, initialUnread, members, userId }: Props) {
   const [sections, setSections] = useState(initial);
+  const [unread, setUnread] = useState(initialUnread);
   const [news, setNews] = useState("");
   const [error, setError] = useState("");
   const supabase = useMemo(() => createClient(), []);
@@ -43,11 +46,22 @@ export function PaperProgress({ projectId, initial, members, userId }: Props) {
     if (data && mine === request.current && !moving.current) setSections(data);
   }, [supabase, projectId]);
 
+  const unreadRequest = useRef(0);
+  const refreshUnread = useCallback(async () => {
+    const mine = ++unreadRequest.current;
+    const { data } = await supabase.rpc("unread_comments");
+    if (data && mine === unreadRequest.current) setUnread(countUnread(data, "section_id"));
+  }, [supabase]);
+
   const { viewers } = useProjectChannel(projectId, {
     onEvent: (event) => {
-      if (event !== "sources") void refresh();
+      if (event === "comments") void refreshUnread();
+      else if (event === "steps" || event === "sections") void refresh();
     },
-    onJoined: refresh,
+    onJoined: () => {
+      void refresh();
+      void refreshUnread();
+    },
   });
 
   const list = useRef<HTMLOListElement>(null);
@@ -108,7 +122,11 @@ export function PaperProgress({ projectId, initial, members, userId }: Props) {
                 <span className="section-edited">
                   {section.last_edited_at ? `Edited ${formatDateTime(section.last_edited_at)}${editor ? ` by ${editor}` : ""}` : "No edits yet"}
                 </span>
-                {here.length > 0 && <span className="section-viewers">Viewing now: {here.join(", ")}</span>}
+                {(here.length > 0 || unread[section.id] > 0) && (
+                  <span className="section-viewers">
+                    <UnreadBadge count={unread[section.id] ?? 0} /> {here.length > 0 && `Viewing now: ${here.join(", ")}`}
+                  </span>
+                )}
               </div>
               <div className="section-moves">
                 <MoveButton section={section} delta={-1} off={i === 0} onMove={move} />

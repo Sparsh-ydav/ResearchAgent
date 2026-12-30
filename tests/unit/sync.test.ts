@@ -7,6 +7,7 @@ import { sameJson } from "@/lib/sync/json";
 import { textInSteps } from "@/lib/sync/lost";
 import { openPending, openState } from "@/lib/sync/open";
 import { EMPTY_DOC, PaperError, applySteps, checkDoc, paperSchema, parseDoc } from "@/lib/sync/schema";
+import { addAnchor, anchoredPassages } from "@/lib/sync/marks";
 import { SyncSession, TIMING, parseStepsMessage, type Pending, type SaveResult, type StepsMessage, type SyncStatus } from "@/lib/sync/session";
 import { PAGE, replay, stepPages, type StepRow } from "@/lib/sync/steps";
 
@@ -331,6 +332,98 @@ describe("two people at once", () => {
     b.busy = false;
     await settle();
     expectConverged(server, a, b);
+  });
+});
+
+describe("annotations", () => {
+  const ID = "11111111-1111-4111-8111-111111111111";
+  const comment = (peer: Peer, words: string, id = ID) => {
+    const save = vi.fn(peer.server.save);
+    let answer: string | null | undefined;
+    void peer.session
+      .annotate({
+        build(state) {
+          if (anchoredPassages(state.doc, "comment").has(id)) return "done";
+          const at = state.doc.textBetween(0, state.doc.content.size, "\0", "\0").indexOf(words);
+          return at < 0 ? null : addAnchor(state.doc, { from: at + 1, to: at + 1 + words.length }, "comment", id);
+        },
+        save,
+      })
+      .then((result) => (answer = result));
+    return { save, answer: () => answer };
+  };
+  const quoted = (peer: Peer, id = ID) => anchoredPassages(peer.state.doc, "comment").get(id)?.map((p) => p.text);
+
+  it("reach everyone, and leave what others are typing alone", async () => {
+    const server = new Server(docOf("Soil dries out."));
+    const [student, prof] = [new Peer(server, "s"), new Peer(server, "p")];
+    await settle(0);
+    student.type(" slowly", student.after("dries"));
+    const { answer } = comment(prof, "Soil");
+    await settle(0);
+    expect(answer()).toBeNull();
+    expect(quoted(prof)).toEqual(["Soil"]);
+    expect(student.status.unsent).toBe(true);
+    await settle();
+    expect(student.text).toBe("Soil dries slowly out.");
+    expect(quoted(student)).toEqual(["Soil"]);
+    expectConverged(server, student, prof);
+  });
+
+  it("go after the sender's own unsent edits, and keep those typed meanwhile", async () => {
+    const server = new Server(docOf("One."));
+    const a = new Peer(server, "a");
+    await settle(0);
+    a.type("Zero. ", 1);
+    let open = () => {};
+    const { save, answer } = comment(a, "One");
+    await settle(0);
+    expect(server.log.length).toBe(7); // six letters, then the mark
+    expect(answer()).toBeNull();
+    server.gate = new Promise((resolve) => (open = resolve));
+    const second = comment(a, "Zero", ID.replace(/^1/, "2"));
+    await settle(0);
+    a.type("!", a.after("One"));
+    open();
+    await settle();
+    expect(second.answer()).toBeNull();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(a.text).toBe("Zero. One!.");
+    expectConverged(server, a);
+  });
+
+  it("move with the words when someone else was faster", async () => {
+    const server = new Server(docOf("Two."));
+    const a = new Peer(server, "a");
+    await settle(0);
+    server.broadcasts = "none";
+    server.append("x", [{ stepType: "replace", from: 1, to: 1, slice: { content: [{ type: "text", text: "One. " }] } }]);
+    const { save, answer } = comment(a, "Two");
+    await settle();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(answer()).toBeNull();
+    expect(quoted(a)).toEqual(["Two"]);
+    expectConverged(server, a);
+  });
+
+  it("say so when the words are gone or the server can't be reached, and can be repeated safely", async () => {
+    const server = new Server(docOf("Words."));
+    server.broadcasts = "none";
+    const a = new Peer(server, "a");
+    await settle(0);
+    const gone = comment(a, "nowhere");
+    await settle(0);
+    expect(gone.answer()).toMatch(/deleted/);
+    server.faults = ["lost answer"];
+    const lost = comment(a, "Words");
+    await settle(0);
+    expect(lost.answer()).toMatch(/couldn't reach/);
+    const again = comment(a, "Words");
+    await settle();
+    expect(again.answer()).toBeNull();
+    expect(again.save).not.toHaveBeenCalled();
+    expect(server.log).toHaveLength(1);
+    expectConverged(server, a);
   });
 });
 
