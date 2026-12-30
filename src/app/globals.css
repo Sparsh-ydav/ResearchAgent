@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "../components/superui/superui.css";
+@import "../components/site/site.css";
 
 :root { color-scheme: light; }
 body { @apply bg-ground text-ink font-sans text-lg antialiased; }

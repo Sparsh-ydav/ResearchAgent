@@ -1,5 +1,5 @@
-import { FIGURE_COUNT, SEED_MAX } from "@/components/superui/figures";
-import { PRINT, figureFile } from "@/components/superui/dot-figure";
+import { FIGURE_COUNT, SEED_MAX } from "@/components/site/figures";
+import { PRINT, figureFile } from "@/components/site/dot-figure";
 
 /** GET /figure/<kind>-<seed>-<large|small>.svg. Pure drawing: no user data, so it is public and cached for good. */
 export async function GET(_request: Request, { params }: { params: Promise<{ spec: string }> }) {

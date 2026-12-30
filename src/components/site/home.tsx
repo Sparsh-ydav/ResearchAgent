@@ -262,7 +262,7 @@ const SHARED = overlap(1500);
 
 /* ------------------------------------------------------------------ page */
 
-export default function SuperUI({
+export default function HomePage({
   startHref = "/projects/new",
   projectsHref = "/projects",
   initialSection = 2,

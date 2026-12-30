@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIGURE_COUNT, H, PIGMENTS, W, figure, figureForId } from "@/components/superui/figures";
+import { FIGURE_COUNT, H, PIGMENTS, W, figure, figureForId } from "@/components/site/figures";
 
 const kinds = Array.from({ length: FIGURE_COUNT }, (_, k) => k);
 

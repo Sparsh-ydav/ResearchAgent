@@ -5,8 +5,8 @@ import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { formatDate } from "@/lib/format";
 import { SettingsForm } from "./settings-form";
 import { InviteForm } from "./invite-form";
-import { FigureImage } from "@/components/superui/dot-figure";
-import { figureForId } from "@/components/superui/figures";
+import { FigureImage } from "@/components/site/dot-figure";
+import { figureForId } from "@/components/site/figures";
 import { titleSize } from "@/components/sheet";
 
 type Params = { params: Promise<{ id: string }> };

@@ -4,7 +4,7 @@ import { expect, type Browser, type Page } from "@playwright/test";
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error("E2E tests need NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (see README).");
+  if (!url || !key) throw new Error("E2E tests need NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (see .env.example).");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 

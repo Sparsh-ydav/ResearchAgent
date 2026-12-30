@@ -1,5 +1,5 @@
-import SuperUI from "@/components/superui/SuperUI";
+import HomePage from "@/components/site/home";
 
-export default function Home() {
-  return <SuperUI />;
+export default function Page() {
+  return <HomePage />;
 }

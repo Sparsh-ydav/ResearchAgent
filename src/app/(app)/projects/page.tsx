@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { formatDate } from "@/lib/format";
-import { FigureImage } from "@/components/superui/dot-figure";
-import { figureForId } from "@/components/superui/figures";
+import { FigureImage } from "@/components/site/dot-figure";
+import { figureForId } from "@/components/site/figures";
 
 export const metadata: Metadata = { title: "Projects" };
 

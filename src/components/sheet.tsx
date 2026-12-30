@@ -1,4 +1,4 @@
-import { FigureImage } from "@/components/superui/dot-figure";
+import { FigureImage } from "@/components/site/dot-figure";
 
 /** Titles run from one word to 200 characters; longer ones are set smaller. */
 export function titleSize(title: string): 0 | 1 | 2 {
