@@ -7,6 +7,10 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type MemberRole = "professor" | "student";
 export type CitationStyleEnum = "apa" | "mla" | "chicago" | "harvard" | "ieee" | "vancouver";
 
+export type SectionStatus = "not_started" | "drafting" | "ready_for_review" | "approved";
+export type SourceKind = "pdf" | "doi" | "url";
+export type SourceStatus = "pending" | "approved" | "questioned";
+
 export type Database = {
   public: {
     Tables: {
@@ -90,6 +94,62 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      sections: {
+        Row: {
+          id: string;
+          project_id: string;
+          title: string;
+          position: number;
+          status: SectionStatus;
+          content: Json;
+          version: number;
+          steps_hash: string;
+          word_count: number;
+          last_edited_at: string | null;
+          last_edited_by: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      section_steps: {
+        Row: {
+          id: number;
+          section_id: string;
+          project_id: string;
+          version: number;
+          step: Json;
+          client_id: string;
+          author_id: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      sources: {
+        Row: {
+          id: string;
+          project_id: string;
+          kind: SourceKind;
+          title: string;
+          authors: string;
+          year: number | null;
+          link: string | null;
+          file_path: string | null;
+          uploaded_by: string;
+          created_at: string;
+          status: SourceStatus;
+          review_note: string;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -121,8 +181,35 @@ export type Database = {
         Args: { p_project_id: string };
         Returns: { id: number; problem: string }[];
       };
+      add_section: { Args: { p_project_id: string; p_title: string }; Returns: string };
+      move_section: { Args: { p_section_id: string; p_position: number }; Returns: undefined };
+      save_section_steps: {
+        Args: { p_section_id: string; p_base_version: number; p_client_id: string; p_steps: Json; p_content: Json };
+        Returns: { status: "saved" | "conflict"; version: number };
+      };
+      set_section_status: {
+        Args: { p_section_id: string; p_status: SectionStatus; p_version: number };
+        Returns: undefined;
+      };
+      add_source: {
+        Args: {
+          p_project_id: string;
+          p_kind: SourceKind;
+          p_title: string;
+          p_authors: string;
+          p_year: number | null;
+          p_link: string | null;
+          p_file_path: string | null;
+        };
+        Returns: string;
+      };
+      review_source: { Args: { p_source_id: string; p_status: SourceStatus; p_note: string }; Returns: undefined };
     };
-    Enums: { member_role: MemberRole; citation_style: CitationStyleEnum };
+    Enums: { member_role: MemberRole; citation_style: CitationStyleEnum;
+      section_status: SectionStatus;
+      source_kind: SourceKind;
+      source_status: SourceStatus;
+    };
     CompositeTypes: { [_ in never]: never };
   };
 };

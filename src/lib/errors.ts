@@ -9,6 +9,23 @@ const KNOWN = [
   "this invite was sent to a different email address",
   "you are already a member of this project",
   "not authenticated",
+  "project not found",
+  "section not found",
+  "a section title must be 1 to 120 characters",
+  "a project can have at most 50 sections",
+  "only a student on this project can edit the paper",
+  "that edit is not valid or is too large",
+  "that status can't be set by hand",
+  "only a professor can approve a section",
+  "only a professor can reopen an approved section",
+  "this section has changed since you opened it",
+  "this section has no text yet",
+  "that doi is not valid",
+  "the uploaded file was not found",
+  "source not found",
+  "only a professor on this project can review sources",
+  "choose approved or questioned",
+  "add a note so the student knows what to fix",
 ];
 
 export function friendlyDbError(err: { message?: string } | null | undefined, fallback = "Something went wrong. Please try again."): string {
