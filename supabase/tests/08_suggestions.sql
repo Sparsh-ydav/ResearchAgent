@@ -124,6 +124,7 @@ select is(tests.approve(tests.with('is dry')), '{"status": "saved", "version": 6
 select results_eq($$ select content, last_edited_by, word_count from tests.section() $$, $$ values (tests.with('is dry'), tests.id('prof'), 5) $$, 'and it is in the paper');
 select results_eq($$ select event_type, payload ->> 'note' from public.activity_log where entity_id = tests.val('s1') order by id $$,
   $$ values ('suggestion.requested', null), ('suggestion.created', null), ('suggestion.approved', 'Good') $$, 'every stage is logged');
+select is_empty($$ select 1 from public.activity_log where event_type = 'section.edited' and actor_id = tests.id('prof') $$, 'approving isn''t logged as the professor writing');
 select is((select payload ->> 'requested_by' from public.activity_log where entity_id = tests.val('s1') and event_type = 'suggestion.created'), tests.val('student'), 'the answer names who asked');
 
 -- ---- 20 an hour for each person, across projects

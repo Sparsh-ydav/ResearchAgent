@@ -169,7 +169,8 @@ begin
 
   -- Every step is kept above. The log gets one entry per person and section every 15 minutes, so
   -- the timeline stays readable; steps_hash ties the entry to the steps.
-  if not v_annotation and not exists (
+  -- A professor changes the words only by approving a suggestion, which has its own entry.
+  if not v_annotation and public.has_project_role(p_section.project_id, 'student') and not exists (
     select 1 from public.activity_log
     where project_id = p_section.project_id and entity_id = p_section.id::text
       and event_type = 'section.edited' and actor_id = v_uid
