@@ -1,5 +1,4 @@
 import { defineConfig, devices } from "@playwright/test";
-import { FAKE_KEY, FAKE_MODEL } from "./tests/e2e/fake-gemini.mjs";
 
 // Tests talk to Supabase too (to mint sign-in links), so load the same env as the app.
 try {
@@ -11,7 +10,7 @@ try {
 // Its own port, so it never reuses your dev server (which would lack the test-only env below).
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = `http://localhost:${PORT}`;
-// The AI model's stand-in. Tests never call the real one.
+// The AI model's stand-in (tests/e2e/fake-gemini.mjs). Tests never call the real one.
 const AI_PORT = PORT + 1000;
 
 export default defineConfig({
@@ -47,8 +46,8 @@ export default defineConfig({
         // Test users have fake addresses: never email them (protects a hosted project's sender reputation).
         DISABLE_INVITE_EMAILS: "1",
         AI_PROVIDER: "gemini",
-        AI_MODEL: FAKE_MODEL,
-        AI_API_KEY: FAKE_KEY,
+        AI_MODEL: "fake-gemini",
+        AI_API_KEY: "fake-key-for-tests",
         AI_BASE_URL: `http://127.0.0.1:${AI_PORT}`,
       },
     },
