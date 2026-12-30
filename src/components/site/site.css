@@ -166,6 +166,8 @@
   .workspace-bar { position: sticky; top: 0; z-index: 10; margin-bottom: 32px; padding-block: 6px; background: var(--color-stock); border-bottom: 3px solid; }
   .workspace-bar [role="toolbar"] { margin-left: -12px; }
 
+  .lost-words { max-height: min(5.5rem, 16dvh); margin-block: 4px; padding-left: 10px; border-left: 3px solid var(--color-red); overflow-y: auto; font-family: var(--font-display); font-size: 17px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+
   .manuscript { max-width: 66ch; font-family: var(--font-display); font-size: 21px; line-height: 1.6; overflow-wrap: anywhere; }
   .manuscript.ProseMirror { min-height: 50vh; padding-bottom: 20vh; }
   /* The bar above the text shows the focus; a box around a whole page of writing would be in the way. */

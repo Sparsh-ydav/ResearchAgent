@@ -5,6 +5,7 @@ import { Editor, Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { collab } from "prosemirror-collab";
 import { textInSteps } from "@/lib/sync/lost";
+import { lostStore } from "@/lib/sync/lost-store";
 import { openPending, openState, redo, type Opening } from "@/lib/sync/open";
 import { PaperError, paperExtensions, parseDoc } from "@/lib/sync/schema";
 import { SyncSession, type SessionOptions, type SyncStatus } from "@/lib/sync/session";
@@ -21,7 +22,8 @@ type Options = Pick<SessionOptions, "fetchPage" | "save"> & {
   content: unknown;
   version: number;
   attributes: Record<string, string>;
-  onLost(text: string): void;
+  /** How much of the top of the window the bar above the text covers. */
+  barHeight(): number;
   onTooLong(): void;
   onOpenNote(note: NoteRef): void;
   onNoteShortcut(): void;
@@ -62,7 +64,8 @@ export function useLiveEditor(options: Options): LiveEditor {
     let left = false;
     let leave = () => {};
     const { fetchPage, save, content, version, attributes } = latest.current;
-    const onLost = (text: string) => latest.current.onLost(text);
+    // Straight to the browser's storage: edits are still sent after this page is left.
+    const onLost = lostStore(userId, sectionId).add;
 
     /** Rebuilds what a closed tab left behind, waiting for the server if need be. Null if unreadable. */
     async function reopen(pending: NonNullable<Claim["pending"]>, keep: SessionOptions["keep"]): Promise<Opening | null> {
@@ -81,6 +84,10 @@ export function useLiveEditor(options: Options): LiveEditor {
       return null;
     }
 
+    // The cursor is kept clear of the bar, which grows with its buttons and with lost words.
+    const scrollThreshold = { get top() { return latest.current.barHeight() + 10; }, right: 0, bottom: 60, left: 0 };
+    const scrollMargin = { get top() { return latest.current.barHeight() + 30; }, right: 0, bottom: 80, left: 0 };
+
     function createEditor({ doc, version, clientId, steps }: Opening) {
       const editor = new Editor({
         extensions: [
@@ -94,7 +101,7 @@ export function useLiveEditor(options: Options): LiveEditor {
         content: doc.toJSON(),
         // Readers get a cursor too, or they couldn't select text with the keyboard. guard() keeps the text as it is.
         editable: true,
-        editorProps: { attributes, scrollThreshold: { top: 90, right: 0, bottom: 60, left: 0 }, scrollMargin: { top: 110, right: 0, bottom: 80, left: 0 } },
+        editorProps: { attributes, scrollThreshold, scrollMargin },
       });
       if (steps.length) editor.view.dispatch(redo(editor.state, steps));
       return editor;

@@ -137,6 +137,79 @@ test("two student sessions editing the same paragraph keep both edits, and delet
   await expect(two.getByTestId("lost-words")).toHaveCount(0);
 });
 
+/** Two sessions of one student on a long section, with the cursor of the second in its last paragraph. */
+async function longSection(browser: Browser) {
+  const { home, path, api, studentEmail, studentPage: two } = await createProject(browser, { professor: false });
+  const section = path("Methodology").split("/").pop()!;
+  const steps = Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1}.`);
+  const content = { type: "doc", content: steps.map((words) => ({ type: "paragraph", content: [{ type: "text", text: words }] })) };
+  const { error } = await api.rpc("save_section_steps", {
+    p_section_id: section,
+    p_base_version: 0,
+    p_client_id: "test",
+    p_steps: [{ stepType: "replace", from: 0, to: 2, slice: { content: content.content } }],
+    p_content: content,
+  });
+  if (error) throw error;
+  // Another browser, so nothing passes between the two but the text.
+  const one = await newUserPage(browser, studentEmail, path("Methodology"));
+  await two.goto(path("Methodology"));
+  await expect(text(two)).toContainText("Paragraph 60.");
+
+  // Saves go to the address of the page on screen, which may be the project's by then.
+  const block = () => two.route("**/projects/**", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  const deleteLast = async () => {
+    await text(one).locator("p").last().click({ clickCount: 3 });
+    await one.keyboard.press("Backspace");
+    await expect(saveStatus(one)).toHaveText("Saved");
+  };
+  return { home, path: path("Methodology"), two, block, deleteLast };
+}
+
+test("lost words are offered after leaving the page, and stay until they are dismissed", async ({ browser }) => {
+  const { home, path, two, block, deleteLast } = await longSection(browser);
+  await block();
+  await typeAfter(two, "Paragraph 60", " treasured");
+  await two.getByRole("link", { name: "Drought and soil" }).click();
+  await expect(two).toHaveURL(home);
+  await deleteLast();
+  await two.unroute("**/projects/**");
+  await expect.poll(() => two.evaluate(() => Object.keys(localStorage).filter((k) => k.includes(":lost:")).length), { timeout: 40_000 }).toBe(1);
+
+  const words = two.getByTestId("lost-words");
+  await two.getByRole("link", { name: "Methodology" }).click();
+  await expect(words).toHaveText("treasured");
+  await two.reload();
+  await expect(words).toHaveText("treasured");
+  await two.getByRole("button", { name: "Dismiss" }).click();
+  await expect(words).toHaveCount(0);
+  await two.goto(path);
+  await expect(text(two)).toContainText("Paragraph 59.");
+  await expect(words).toHaveCount(0);
+});
+
+for (const [width, height] of [[1280, 720], [390, 844]]) {
+  test(`lost words appear where the person is typing, at ${width}px`, async ({ browser }) => {
+    const { two, block, deleteLast } = await longSection(browser);
+    await two.setViewportSize({ width, height });
+    await block();
+    await typeAfter(two, "Paragraph 60", " treasured");
+    await deleteLast();
+
+    const words = two.getByTestId("lost-words");
+    await expect(words).toBeInViewport({ ratio: 1 });
+    await expect(two.getByRole("button", { name: "Dismiss" })).toBeInViewport({ ratio: 1 });
+    await expect(text(two)).toBeFocused();
+    await two.keyboard.type("Going on");
+    await expect(words).toBeInViewport({ ratio: 1 });
+    // The line being typed is below the notice, not behind it.
+    const [bar, line] = await Promise.all([two.locator(".workspace-bar").boundingBox(), text(two).locator("p").last().boundingBox()]);
+    expect(line!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+    expect(line!.y + line!.height).toBeLessThanOrEqual(height);
+    await expect(text(two).locator("p").last()).toContainText("Going on");
+  });
+}
+
 test("a failed save says so and recovers, and unsent edits survive a reload", async ({ browser }) => {
   const { path, studentPage: page } = await createProject(browser, { professor: false });
   await page.goto(path("Results"));

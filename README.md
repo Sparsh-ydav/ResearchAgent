@@ -58,7 +58,7 @@ What can go wrong, and what happens then:
 - **The answer to a save is lost.** Each open editor has its own client id. The next save is refused, and the fetched steps carry that id, so the browser sees that its edits arrived and doesn't send them twice.
 - **The connection drops.** The page says the text is not saved, and retries at growing intervals.
 - **The tab closes or crashes.** Unsent edits are kept in the browser's storage and replayed when the section is next opened there. A Web Lock marks the edits of a tab that is still open, so a second tab leaves them alone. Web Locks need HTTPS or localhost.
-- **Someone deletes the text a person is typing in.** The unsaved words are shown, to copy or dismiss.
+- **Someone deletes the text a person is typing in.** The unsaved words are shown beside the toolbar, to copy or dismiss. Until then they are kept in the browser's storage, so they also turn up when the section is next opened there.
 - **Stored text or an edit can't be read.** The page says so and stops, and saves nothing over it.
 
 The editor, the save action and the approval check share one schema (`src/lib/sync/schema.ts`), which also runs without a browser. Postgres can't apply steps, so the server works out the new text and the database stores it with them. Before an approval, the server rebuilds the text from the first step on, and refuses if the result differs from the stored text.

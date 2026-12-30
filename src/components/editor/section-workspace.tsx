@@ -41,7 +41,7 @@ type Props = {
 export function SectionWorkspace({ projectId, section, members, userId, isProfessor, access }: Props) {
   const [facts, setFacts] = useState<Facts>(section);
   const [words, setWords] = useState(section.word_count);
-  const [lost, setLost] = useState<string[]>([]);
+  const bar = useRef<HTMLDivElement>(null);
   const [tooLong, setTooLong] = useState(false);
   const supabase = useMemo(() => createClient(), []);
 
@@ -56,7 +56,7 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
     attributes: isProfessor
       ? { class: "manuscript", role: "textbox", "aria-multiline": "true", "aria-readonly": "true", inputmode: "none", spellcheck: "false", "aria-label": `${section.title}, text, read only`, "aria-describedby": "editing-note" }
       : { class: "manuscript", role: "textbox", "aria-multiline": "true", "aria-label": `${section.title}, text`, "aria-describedby": "editing-note" },
-    onLost: (text) => text.trim() && setLost((texts) => [...texts, text]),
+    barHeight: () => bar.current?.offsetHeight ?? 0,
     onTooLong: () => setTooLong(true),
     onOpenNote: (note) => openNote(note),
     onNoteShortcut: () => comment(),
@@ -263,6 +263,18 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
     };
   }, [editor]);
 
+  /** After the bar has grown: keeps the line being typed on in view. */
+  function keepCursorInView() {
+    // The browser first moves the page to make up for the taller bar.
+    setTimeout(() => {
+      if (!editor || editor.isDestroyed || !editor.view.hasFocus() || editor.view.composing) return;
+      editor.view.dispatch(editor.state.tr.scrollIntoView());
+    }, 50);
+  }
+  const lostWords = (
+    <LostWords userId={userId} sectionId={section.id} onGrow={keepCursorInView} onDismissed={() => editor?.commands.focus(null, { scrollIntoView: false })} />
+  );
+
   const here = viewerNames(viewers, section.id, members, userId);
   const editedBy = facts.last_edited_by && (members.find((m) => m.user_id === facts.last_edited_by)?.name ?? "a former member");
 
@@ -270,12 +282,15 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
     <div className="workspace">
       <div className="workspace-text">
         {phase === "unreadable" ? (
-          <p role="alert" className="font-bold text-red-800">
-            The stored text of this section is damaged and can&apos;t be shown. Nothing has been changed. Every edit is still in the project&apos;s record.
-          </p>
+          <>
+            <p role="alert" className="font-bold text-red-800">
+              The stored text of this section is damaged and can&apos;t be shown. Nothing has been changed. Every edit is still in the project&apos;s record.
+            </p>
+            {lostWords}
+          </>
         ) : (
           <>
-            <div className="workspace-bar">
+            <div ref={bar} className="workspace-bar">
               {isProfessor ? (
                 <div className="flex flex-wrap items-center justify-between gap-x-6">
                   {editor && <Toolbar editor={editor} label="Tools" canEdit={false} onComment={comment} />}
@@ -289,9 +304,9 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
                   <SaveStatus status={status} onRetry={() => { session?.retry(); editor?.commands.focus(); }} />
                 </div>
               )}
+              {lostWords}
             </div>
 
-            <LostWords texts={lost} onDismiss={() => { setLost([]); editor?.commands.focus(); }} />
             {status?.broken && (
               <p role="alert" className="mb-6 font-bold text-red-800">
                 An edit arrived that can&apos;t be read, so this page has stopped updating.
