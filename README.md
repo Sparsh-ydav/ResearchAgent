@@ -114,11 +114,12 @@ Names of viewers come from the project's members. A member could still announce 
 - Next.js 15 (App Router), TypeScript, Tailwind CSS 4
 - Supabase: Postgres, Auth, Realtime, Storage, Row Level Security (`@supabase/supabase-js`, `@supabase/ssr`; the `supabase` CLI is a dev dependency)
 - Tiptap 3 and `prosemirror-collab` for the shared editor
+- PDFKit and `fflate` for the viva package's PDF and ZIP
 - Vitest for logic, Playwright for the end-to-end acceptance flows
 
 ## Tests
 
-Unit tests (Vitest) cover validation, redirect safety, error messages, the figures, text contrast, word counts and the live editing logic, including two people editing at once, lost answers and reloads. End-to-end tests (Playwright) cover the acceptance flows. They use a stand-in for the AI model and never call the real one.
+Unit tests (Vitest) cover validation, redirect safety, error messages, the figures, text contrast, word counts and the live editing logic, including two people editing at once, lost answers and reloads. Database tests (pgTAP, `npm run db:test`, against a local Supabase) check that outsiders, guests and the wrong role are refused, and that history can't be changed. End-to-end tests (Playwright) cover the acceptance flows. They use a stand-in for the AI model and never call the real one.
 
 | Acceptance flow | Spec |
 |-----------------|------|
