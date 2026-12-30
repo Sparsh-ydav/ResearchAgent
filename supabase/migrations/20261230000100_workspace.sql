@@ -8,6 +8,47 @@
 --     tries again. Nothing is overwritten.
 --   * sections.content is the document after the latest step, so pages load without a replay.
 --     sections.steps_hash fingerprints every step so far, and is copied into the activity log.
+--   * Postgres can't apply steps, so sections.content is whatever the caller sent. The app replays
+--     section_steps before a professor approves, and refuses if the result differs.
+
+-- ---------------------------------------------------------------------------
+-- Activity log: a fix to Feature 1's chain.
+--
+-- A row's id was taken before the lock below, so two people writing at the same moment could get
+-- ids in the opposite order to the chain, and verify_activity_chain() then reported tampering.
+-- Taking the id while holding the lock keeps both in the same order.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.activity_log_chain()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_prev text;
+begin
+  -- Serialise appends per project so two concurrent inserts can't fork the chain.
+  perform pg_advisory_xact_lock(hashtextextended('activity_log:' || new.project_id::text, 0));
+  new.id := nextval(pg_get_serial_sequence('public.activity_log', 'id'));
+
+  select hash into v_prev
+  from public.activity_log
+  where project_id = new.project_id
+  order by id desc
+  limit 1;
+
+  new.created_at := clock_timestamp();
+  new.prev_hash := coalesce(v_prev, repeat('0', 64));
+  new.hash := encode(
+    extensions.digest(
+      public.activity_log_canonical(new.prev_hash, new.project_id, new.actor_id, new.event_type,
+                                    new.entity_type, new.entity_id, new.payload, new.created_at),
+      'sha256'),
+    'hex');
+  return new;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Tables
@@ -101,6 +142,21 @@ as $$
     then split_part(p_name, '/', 1)::uuid end;
 $$;
 
+-- btrim() strips only spaces. This also strips tabs, line breaks and invisible Unicode spaces, so
+-- text that looks blank counts as blank.
+create or replace function public.trim_text(p_text text)
+returns text language sql immutable set search_path = ''
+as $$
+  select regexp_replace(coalesce(p_text, ''),
+    '^[\s\u0085\u00a0\u1680\u2000-\u200f\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]+|[\s\u0085\u00a0\u1680\u2000-\u200f\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]+$', '', 'g');
+$$;
+
+create or replace function public.content_hash(p_content jsonb)
+returns text language sql immutable set search_path = ''
+as $$
+  select encode(extensions.digest(p_content::text, 'sha256'), 'hex');
+$$;
+
 -- Tells everyone who has the project open. Sent only if the transaction commits.
 create or replace function public.broadcast_project(p_project_id uuid, p_event text, p_payload jsonb)
 returns void language sql security definer set search_path = ''
@@ -182,7 +238,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_title text := btrim(coalesce(p_title, ''));
+  v_title text := public.trim_text(p_title);
   v_count integer;
   v_id uuid;
 begin
@@ -315,12 +371,14 @@ begin
       and created_at > now() - interval '15 minutes'
   ) then
     perform public.log_activity(v_section.project_id, 'section.edited', 'section', p_section_id::text,
-      jsonb_build_object('title', v_section.title, 'version', v_version, 'word_count', v_words, 'steps_hash', v_hash));
+      jsonb_build_object('title', v_section.title, 'version', v_version, 'word_count', v_words, 'steps_hash', v_hash,
+                         'content_hash', public.content_hash(p_content)));
   end if;
   if v_status <> v_section.status then
     perform public.log_activity(v_section.project_id, 'section.status_changed', 'section', p_section_id::text,
       jsonb_build_object('title', v_section.title, 'from', v_section.status, 'to', v_status, 'reason', 'edited',
-                         'version', v_version, 'word_count', v_words, 'steps_hash', v_hash));
+                         'version', v_version, 'word_count', v_words, 'steps_hash', v_hash,
+                         'content_hash', public.content_hash(p_content)));
   end if;
 
   -- Large edits are announced without their steps; browsers then fetch them.
@@ -373,7 +431,8 @@ begin
 
   perform public.log_activity(v_section.project_id, 'section.status_changed', 'section', p_section_id::text,
     jsonb_build_object('title', v_section.title, 'from', v_section.status, 'to', p_status,
-                       'version', v_section.version, 'word_count', v_section.word_count, 'steps_hash', v_section.steps_hash));
+                       'version', v_section.version, 'word_count', v_section.word_count, 'steps_hash', v_section.steps_hash,
+                       'content_hash', public.content_hash(v_section.content)));
   perform public.broadcast_project(v_section.project_id, 'sections', jsonb_build_object('section_id', p_section_id));
 end;
 $$;
@@ -395,8 +454,8 @@ set search_path = ''
 as $$
 declare
   v_id uuid;
-  v_title text := btrim(coalesce(p_title, ''));
-  v_link text := nullif(btrim(coalesce(p_link, '')), '');
+  v_title text := public.trim_text(p_title);
+  v_link text := nullif(public.trim_text(p_link), '');
 begin
   if not public.is_project_member(p_project_id) then
     raise exception 'project not found' using errcode = 'insufficient_privilege';
@@ -415,8 +474,12 @@ begin
     raise exception 'only a PDF source has a file' using errcode = 'check_violation';
   end if;
 
+  if char_length(v_title) not between 1 and 500 then
+    raise exception 'a source title must be 1 to 500 characters' using errcode = 'check_violation';
+  end if;
+
   insert into public.sources (project_id, kind, title, authors, year, link, file_path, uploaded_by)
-  values (p_project_id, p_kind, v_title, btrim(coalesce(p_authors, '')), p_year, v_link, p_file_path, auth.uid())
+  values (p_project_id, p_kind, v_title, public.trim_text(p_authors), p_year, v_link, p_file_path, auth.uid())
   returning id into v_id;
 
   perform public.log_activity(p_project_id, 'source.added', 'source', v_id::text,
@@ -434,7 +497,7 @@ set search_path = ''
 as $$
 declare
   v_source public.sources;
-  v_note text := btrim(coalesce(p_note, ''));
+  v_note text := public.trim_text(p_note);
 begin
   select * into v_source from public.sources where id = p_source_id for update;
   if not found or not public.is_project_member(v_source.project_id) then
@@ -478,7 +541,7 @@ create policy sources_select on public.sources for select to authenticated
 revoke all on public.sections, public.section_steps, public.sources from anon, authenticated;
 grant select on public.sections, public.section_steps, public.sources to authenticated;
 
-revoke execute on function public.topic_project_id(text), public.source_file_project_id(text),
+revoke execute on function public.trim_text(text), public.content_hash(jsonb), public.topic_project_id(text), public.source_file_project_id(text),
   public.broadcast_project(uuid, text, jsonb), public.count_words(jsonb), public.add_default_sections(uuid),
   public.add_section(uuid, text), public.move_section(uuid, integer),
   public.save_section_steps(uuid, integer, text, jsonb, jsonb),

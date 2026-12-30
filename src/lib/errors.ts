@@ -21,6 +21,7 @@ const KNOWN = [
   "this section has changed since you opened it",
   "this section has no text yet",
   "that doi is not valid",
+  "a source title must be 1 to 500 characters",
   "the uploaded file was not found",
   "source not found",
   "only a professor on this project can review sources",
