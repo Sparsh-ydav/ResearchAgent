@@ -18,6 +18,7 @@ export default defineConfig({
   fullyParallel: false,
   // The flows walk many pages while the dev server compiles them and Supabase answers over the network.
   timeout: 90_000,
+  expect: { timeout: 20_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
