@@ -31,7 +31,7 @@ test("the student saves versions, compares them, and restores one while the prof
   await expect(student.getByText("Version saved.")).toBeVisible();
 
   await student.getByRole("link", { name: "See versions" }).click();
-  await expect(versions(student)).toHaveCount(3);
+  await expect(versions(student)).toHaveCount(3, { timeout: 30_000 }); // the dev server compiles the page first
   await expect(versions(student).nth(2)).toContainText("Changed to drafting");
   await expect(versions(student).nth(1)).toContainText("Saved by the student");
   await expect(versions(student).nth(1)).toContainText("8 words");
