@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { setSectionStatus, type ActionResult } from "@/app/(app)/projects/[id]/paper/actions";
 import { FormStatus } from "@/components/form-status";
 import type { SectionStatus } from "@/lib/database.types";
@@ -19,27 +19,29 @@ type Props = {
 
 /** Shows a section's status, and the changes this person may make to it. */
 export function StatusControls({ sectionId, status, words, isProfessor, session, onChanged }: Props) {
-  const [pending, start] = useTransition();
+  // Not a transition: Next.js drops an action when its page is left, and a transition waiting for one
+  // that never answers would block the way out.
+  const [pending, setPending] = useState(false);
   const [result, setResult] = useState<ActionResult & { to?: SectionStatus }>({});
   const heading = useRef<HTMLHeadingElement>(null);
 
-  function change(to: SectionStatus) {
+  async function change(to: SectionStatus) {
     if (!session || pending) return;
     const onScreen = session.version;
-    start(async () => {
-      let outcome: ActionResult;
-      try {
-        if (!(await session.flush())) outcome = { error: "Your latest edits aren't saved yet. Try again once they are." };
-        // A student vouches for the text they just saved; a professor, for the text they were looking at.
-        else outcome = await setSectionStatus(sectionId, to, isProfessor ? onScreen : session.version);
-      } catch {
-        outcome = { error: "We couldn't reach the server. Please try again." };
-      }
-      setResult({ ...outcome, to });
-      if (outcome.error) return;
-      onChanged();
-      heading.current?.focus(); // the button that was pressed is about to go
-    });
+    setPending(true);
+    let outcome: ActionResult;
+    try {
+      if (!(await session.flush())) outcome = { error: "Your latest edits aren't saved yet. Try again once they are." };
+      // A student vouches for the text they just saved; a professor, for the text they were looking at.
+      else outcome = await setSectionStatus(sectionId, to, isProfessor ? onScreen : session.version);
+    } catch {
+      outcome = { error: "We couldn't reach the server. Please try again." };
+    }
+    setPending(false);
+    setResult({ ...outcome, to });
+    if (outcome.error) return;
+    onChanged();
+    heading.current?.focus(); // the button that was pressed is about to go
   }
 
   const button = (to: SectionStatus, label: string, className: string) => (
