@@ -71,8 +71,8 @@ create function tests.append_only(p_who text) returns setof text language plpgsq
 declare v_table text;
 begin
   if p_who = 'owner' then perform tests.as_owner(); else perform set_config('role', p_who, true); end if;
-  foreach v_table in array array['activity_log', 'section_steps', 'comments', 'ai_requests', 'ai_suggestions', 'ai_suggestion_decisions', 'section_versions'] loop
-    return next throws_ok(format('update public.%I set project_id = project_id where project_id = tests.id(''p'')', v_table), '42501', null, p_who || ' can''t update ' || v_table);
+  foreach v_table in array array['activity_log', 'section_steps', 'comments', 'ai_requests', 'ai_suggestions', 'ai_suggestion_decisions', 'section_versions', 'comment_threads'] loop
+    return next throws_ok(format('update public.%I set project_id = tests.id(''q'') where project_id = tests.id(''p'')', v_table), '42501', null, p_who || ' can''t update ' || v_table);
     return next throws_ok(format('delete from public.%I where project_id = tests.id(''p'')', v_table), '42501', null, p_who || ' can''t delete from ' || v_table);
     return next throws_ok(format('truncate public.%I cascade', v_table), '42501', null, p_who || ' can''t truncate ' || v_table);
   end loop;
@@ -81,6 +81,12 @@ end $$;
 select tests.append_only(who) from unnest(array['owner', 'service_role']) who;
 select throws_ok($$ truncate public.projects cascade $$, '42501', null, 'nor by truncating a table they refer to');
 select throws_ok($$ delete from public.projects where id = tests.id('p') $$, null, null, 'nor by deleting the project');
+
+-- A thread can be resolved, and nothing else about it can change.
+select lives_ok($$ update public.comment_threads set resolved_at = now(), resolved_by = tests.id('prof') where id = tests.id('thread') $$, 'a thread can be resolved');
+select throws_ok(format('update public.comment_threads set %s where id = tests.id(''thread'')', change), '42501', null, 'but not: ' || change)
+from unnest(array[$$ quoted_text = 'other' $$, $$ created_by = tests.id('prof') $$, $$ created_at = now() - interval '1 day' $$, $$ id = gen_random_uuid() $$,
+                  $$ section_id = tests.id('q_section') $$, $$ resolved_at = null, resolved_by = null, quoted_text = 'other' $$]) change;
 
 -- ---- and if someone gets round that, the chain shows it
 create function tests.problems_after(p_change text) returns bigint language plpgsql as $$

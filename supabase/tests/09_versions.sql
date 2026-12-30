@@ -7,8 +7,11 @@ create function tests.history() returns text language sql as
   $$ select string_agg(format('%s %s', number, reason), ', ' order by number) from public.section_versions where section_id = tests.id('p_section') $$;
 create function tests.version(p_number integer) returns public.section_versions language sql as
   $$ select * from public.section_versions where section_id = tests.id('p_section') and number = p_number $$;
-create function tests.restore(p_number integer, p_content jsonb default null, p_base integer default null) returns jsonb language sql as $$
-  select public.restore_section_version((v).id, coalesce(p_base, (tests.section()).version), 'c', tests.steps(), coalesce(p_content, (v).content)) from (select tests.version(p_number)) x (v)
+-- p_size is the size of the text being replaced: its characters, and two for each paragraph.
+create function tests.restore(p_number integer, p_size integer, p_content jsonb default null, p_base integer default null, p_steps jsonb default null) returns jsonb language sql as $$
+  select public.restore_section_version((v).id, coalesce(p_base, (tests.section()).version), 'c',
+    coalesce(p_steps, tests.replace_step(0, p_size, variadic array(select jsonb_array_elements((v).content -> 'content')))), coalesce(p_content, (v).content))
+  from (select tests.version(p_number)) x (v)
 $$;
 -- Edits can't be made older afterwards, so this stores one as if it had been made then.
 create function tests.write_ago(p_ago interval, p_text text) returns void language plpgsql as $$
@@ -63,7 +66,7 @@ select is(tests.version(7), null, 'and starts the 15 minutes again');
 rollback to six;
 select tests.write_ago('20 minutes', 'Seven');
 select tests.sign_in('prof');
-select public.open_comment_thread(tests.id('t'), tests.id('p_section'), (tests.section()).version, 'c', tests.mark_step('comment', tests.id('t')),
+select public.open_comment_thread(tests.id('t'), tests.id('p_section'), (tests.section()).version, 'c', tests.mark_step('comment', tests.id('t'), 'addMark', 1, 6),
   tests.paper(tests.para(tests.words('Seven', tests.mark('comment', tests.id('t'))))), 'x');
 select is(tests.version(7), null, 'a comment doesn''t set off an autosave');
 select tests.write(tests.doc('Six'));
@@ -74,24 +77,28 @@ select tests.write(tests.doc('Unsaved work'));
 select is((tests.version(7)).reason::text, 'autosave', '(the 20 minutes above are up)');
 select tests.write(tests.doc('More unsaved work'));
 select tests.sign_in('prof');
-select throws_ok($$ select tests.restore(2) $$, '42501', 'only a student on this project can restore a version');
+select throws_ok($$ select tests.restore(2, 19) $$, '42501', 'only a student on this project can restore a version');
 select tests.sign_in('student');
 select throws_ok($$ select public.restore_section_version(gen_random_uuid(), 1, 'c', tests.steps(), '{}') $$, '42501', 'version not found');
-select throws_ok(format('select tests.restore(2, %L)', content), '23514', 'that edit is not the version you chose', 'restoring must match the version ' || n)
+select throws_ok(format('select tests.restore(2, 19, %L)', content), '23514', 'that edit is not the version you chose', 'restoring must match the version ' || n)
 from unnest(array[tests.doc('One'), tests.doc('Made up'), (tests.version(2)).content || '{"extra": 1}']) with ordinality x (content, n);
 select throws_ok($$ select public.restore_section_version((tests.version(2)).id, (tests.section()).version, 'c', tests.steps(), null) $$, '23514', 'that edit is not the version you chose', 'or be there at all');
-select is(tests.restore(2, null, 1) ->> 'status', 'conflict', 'restoring over a newer edit is a conflict');
-select is(tests.restore(2) ->> 'status', 'saved', 'a student can restore');
+select throws_ok(format('select tests.restore(2, %s, null, null, %L)', size, steps), '23514', 'that edit is not the version you chose', 'nor can the steps differ: ' || label) from (values
+  ('part of the text left', 18, null::jsonb), ('past the end', 20, null), ('nothing replaced', 19, tests.steps()), ('no steps', 19, '[]'),
+  ('another edit after it', 19, tests.replace_step(0, 19, variadic array(select jsonb_array_elements((tests.version(2)).content -> 'content'))) || tests.steps())
+) bad (label, size, steps);
+select is(tests.restore(2, 19, null, 1) ->> 'status', 'conflict', 'restoring over a newer edit is a conflict');
+select is(tests.restore(2, 19) ->> 'status', 'saved', 'a student can restore');
 select is((tests.section()).content, (tests.version(2)).content, 'which brings the text back');
 select results_eq($$ select number, reason::text, restored_from, content from public.section_versions where section_id = tests.id('p_section') and number > 7 order by number $$,
   $$ values (8, 'autosave', null, tests.doc('More unsaved work')), (9, 'restore', (tests.version(2)).id, (tests.version(2)).content) $$,
   'as a new version, after saving what it replaces');
 select is((tests.version(9)).diff, '[{"op": "removed", "line": 1, "text": "More unsaved work"}, {"op": "added", "line": 1, "text": "One"}, {"op": "added", "line": 2, "text": "Two"}]'::jsonb, 'and its diff shows what it did');
-select throws_ok($$ select tests.restore(2) $$, '23514', 'the section already reads like that version');
+select throws_ok($$ select tests.restore(2, 10) $$, '23514', 'the section already reads like that version');
 select tests.sign_in('prof');
 select public.set_section_status(tests.id('p_section'), 'approved', (tests.section()).version);
 select tests.sign_in('student');
-select tests.restore(1);
+select tests.restore(1, 10);
 select results_eq($$ select number, reason::text, status::text from public.section_versions where section_id = tests.id('p_section') and number > 9 order by number $$,
   $$ values (10, 'status', 'approved'), (11, 'restore', 'drafting') $$, 'restoring over an approved section reopens it, in one version');
 
@@ -110,7 +117,7 @@ select public.decide_ai_suggestion(tests.id('s'), 'rejected', '');
 select is(tests.version(13), null, 'a rejected suggestion saves no version');
 rollback to undecided;
 select tests.sign_in('prof');
-select public.decide_ai_suggestion(tests.id('s'), 'approved', '', (tests.section()).version, 'c', tests.insert_step(tests.words('A')),
+select public.decide_ai_suggestion(tests.id('s'), 'approved', '', (tests.section()).version, 'c', tests.replace_step(1, 7, tests.words('A', tests.mark('suggestion', tests.id('s')))),
   tests.paper(tests.para(tests.words('A', tests.mark('suggestion', tests.id('s'))), tests.words(' dry year'))));
 select results_eq($$ select number, reason::text, author_id, diff from public.section_versions where section_id = tests.id('p_section') and number > 12 $$,
   $$ values (13, 'suggestion', tests.id('prof'), '[{"op": "removed", "line": 1, "text": "A very dry year"}, {"op": "added", "line": 1, "text": "A dry year"}]'::jsonb) $$,

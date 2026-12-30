@@ -12,7 +12,7 @@ select tests.sign_in('server');
 select public.record_ai_suggestion(tests.id('s1'), 'First', 'model-1', 'clarity-v1');
 select tests.sign_in('prof');
 select public.decide_ai_suggestion(tests.id('s1'), 'rejected', 'No');
-select public.open_comment_thread(tests.id('t'), tests.id('p_section'), 1, 'c', tests.mark_step('comment', tests.id('t')),
+select public.open_comment_thread(tests.id('t'), tests.id('p_section'), 1, 'c', tests.mark_step('comment', tests.id('t'), 'addMark', 4, 9),
   tests.paper(tests.para(tests.words('One', tests.mark('suggestion', tests.id('s1'))), tests.words(' two ', tests.mark('comment', tests.id('t'))), tests.words('three', tests.mark('suggestion', tests.id('s2'))))), 'Why two?');
 select tests.sign_in('student');
 select public.reply_to_thread(tests.id('t'), 'Why not?');

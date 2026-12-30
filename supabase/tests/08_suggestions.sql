@@ -10,8 +10,10 @@ create function tests.with(p_text text, p_id uuid default tests.id('s1'), variad
 $$;
 create function tests.ask(p_id uuid, p_original text default 'is really dry') returns void language sql as
   $$ select public.request_ai_suggestion(p_id, tests.id('p_section'), 'tighten', p_original) $$;
-create function tests.approve(p_content jsonb, p_steps jsonb default tests.insert_step(tests.words('is dry')), p_base integer default null, p_id uuid default tests.id('s1')) returns jsonb language sql as
-  $$ select public.decide_ai_suggestion(p_id, 'approved', ' Good ', coalesce(p_base, (tests.section()).version), 'c', p_steps, p_content) $$;
+-- The one step that turns "is really dry", at 6 to 19, into the words p_content has there.
+create function tests.step_for(p_content jsonb) returns jsonb language sql as $$ select tests.replace_step(6, 19, p_content #> '{content,0,content,1}') $$;
+create function tests.approve(p_content jsonb, p_steps jsonb default null, p_base integer default null, p_id uuid default tests.id('s1')) returns jsonb language sql as
+  $$ select public.decide_ai_suggestion(p_id, 'approved', ' Good ', coalesce(p_base, (tests.section()).version), 'c', coalesce(p_steps, tests.step_for(p_content)), p_content) $$;
 create function tests.marked_doc(p_id uuid) returns jsonb language sql as $$ select tests.with('is really dry', p_id) $$;
 select tests.keep(k, gen_random_uuid()::text) from unnest(array['s1', 's2', 's3', 's4']) k;
 select tests.write(tests.marked_doc(tests.id('s1')));
@@ -65,7 +67,7 @@ select throws_ok($$ select public.decide_ai_suggestion(tests.id('s1'), 'rejected
 select is(tests.approve(tests.with('is dry'), p_base => 0), '{"status": "conflict", "version": 1}'::jsonb, 'an approval on an older version is a conflict');
 
 select tests.as_owner();
-create function tests.smuggle(p_label text, p_content jsonb, p_steps jsonb default tests.insert_step(tests.words('is dry'))) returns text language sql as $$
+create function tests.smuggle(p_label text, p_content jsonb, p_steps jsonb default null) returns text language sql as $$
   select throws_ok(format('select tests.approve(%L, %L)', p_content, p_steps), '23514', 'that edit is not the approved suggestion', 'refused: ' || p_label)
 $$;
 select tests.sign_in('prof');
@@ -82,11 +84,22 @@ select tests.smuggle(label, content) from (values
   ('null', null)
 ) bad (label, content);
 select tests.smuggle('steps: ' || label, tests.with('is dry'), steps) from (values
-  ('other words', tests.insert_step(tests.words('is wet'))),
-  ('extra words', tests.insert_step(tests.words('is dry')) || tests.insert_step(tests.words('evil'))),
-  ('a whole paragraph', tests.insert_step(tests.para(tests.words('is dry')))),
+  ('other words', tests.step_for(tests.with('is wet'))),
+  ('the words without their marks', tests.replace_step(6, 19, tests.words('is dry'))),
+  ('the words with a link', tests.step_for(tests.with('is dry', tests.id('s1'), '{"type": "link", "attrs": {"href": "https://evil.test"}}'))),
+  ('the right step twice', tests.step_for(tests.with('is dry')) || tests.step_for(tests.with('is dry'))),
+  ('deleting another sentence too', tests.step_for(tests.with('is dry')) || '[{"stepType": "replace", "from": 1, "to": 5}]'),
+  ('adding a link too', tests.step_for(tests.with('is dry')) || '[{"stepType": "addMark", "mark": {"type": "link", "attrs": {"href": "https://evil.test"}}, "from": 1, "to": 5}]'),
+  ('repeating a suggested word elsewhere', tests.step_for(tests.with('is dry')) || tests.replace_step(1, 1, tests.words('dry'))),
+  ('replacing less', jsonb_set(tests.step_for(tests.with('is dry')), '{0,to}', '18')),
+  ('replacing more', jsonb_set(tests.step_for(tests.with('is dry')), '{0,from}', '1')),
+  ('replacing nothing', jsonb_set(tests.step_for(tests.with('is dry')), '{0,to}', '6')),
+  ('only a mark', tests.mark_step('suggestion', tests.id('s1'))),
+  ('an open slice', jsonb_set(tests.step_for(tests.with('is dry')), '{0,slice,openStart}', '1')),
+  ('something extra', jsonb_set(tests.step_for(tests.with('is dry')), '{0,structure}', 'true')),
+  ('a whole paragraph', tests.replace_step(6, 19, tests.para(tests.words('is dry')))),
   ('an unknown kind', '[{"stepType": "replaceAround"}]'),
-  ('null', null),
+  ('none', '[]'),
   ('not a list', '{}')
 ) bad (label, steps);
 select is((tests.section()).version, 1, 'nothing refused leaves a trace');
@@ -115,17 +128,54 @@ select tests.write(tests.doc('Gone.'));
 select tests.sign_in('prof');
 select is(tests.approve(tests.with('is dry')) ->> 'status', 'text_changed', 'the same if the text is gone');
 
+-- Anything put inside the passage changes it, even without the mark; so does splitting the paragraph.
+select tests.as_owner();
+select tests.keep('m', tests.mark('suggestion', tests.id('s1'))::text);
+create function tests.pieces(variadic p_between jsonb[]) returns jsonb language sql as $$
+  select tests.paper(tests.para(variadic array[tests.words('is really', tests.val('m')::jsonb)] || p_between || tests.words(' dry', tests.val('m')::jsonb)))
+$$;
+create function tests.interrupted(p_label text, p_content jsonb) returns setof text language plpgsql as $$
+begin
+  perform tests.write(p_content);
+  return next throws_ok(format('select public.request_ai_suggestion(%L, tests.id(''p_section''), ''clarity'', ''is really dry'')', tests.val('s1')), '23514',
+    'that text has changed, select it again', 'can''t ask about a passage with ' || p_label);
+  perform tests.sign_in('prof');
+  return next is(tests.approve(tests.with('is dry')) ->> 'status', 'text_changed', 'can''t approve over a passage with ' || p_label);
+end $$;
+select tests.interrupted(label, content) from (values
+  ('a word put in', tests.pieces(tests.words(' never'))),
+  ('a line break put in', tests.pieces('{"type": "hardBreak"}')),
+  ('a marked line break put in', tests.pieces(jsonb_build_object('type', 'hardBreak', 'marks', jsonb_build_array(tests.val('m')::jsonb)))),
+  ('its paragraph split', tests.paper(tests.para(tests.words('is really', tests.val('m')::jsonb)), tests.para(tests.words(' dry', tests.val('m')::jsonb))))
+) changed (label, content);
+
 -- Approving. A comment on part of the passage splits it in two.
 select tests.write(tests.paper(
   tests.para(tests.words('Soil '), tests.words('is really ', tests.mark('suggestion', tests.id('s1')), '{"type": "bold"}'), tests.words('dry', tests.mark('suggestion', tests.id('s1'))), tests.words(' in summer.')),
   '{"type": "paragraph"}'));
 select tests.sign_in('prof');
-select is(tests.approve(tests.with('is dry')), '{"status": "saved", "version": 6}'::jsonb, 'a professor can approve the exact suggestion');
+select is(tests.approve(tests.with('is dry')), '{"status": "saved", "version": 10}'::jsonb, 'a professor can approve the exact suggestion');
 select results_eq($$ select content, last_edited_by, word_count from tests.section() $$, $$ values (tests.with('is dry'), tests.id('prof'), 5) $$, 'and it is in the paper');
 select results_eq($$ select event_type, payload ->> 'note' from public.activity_log where entity_id = tests.val('s1') order by id $$,
   $$ values ('suggestion.requested', null), ('suggestion.created', null), ('suggestion.approved', 'Good') $$, 'every stage is logged');
 select is_empty($$ select 1 from public.activity_log where event_type = 'section.edited' and actor_id = tests.id('prof') $$, 'approving isn''t logged as the professor writing');
 select is((select payload ->> 'requested_by' from public.activity_log where entity_id = tests.val('s1') and event_type = 'suggestion.created'), tests.val('student'), 'the answer names who asked');
+
+-- The passage is found wherever it is, counting as ProseMirror does: emoji, lists, quotes, breaks.
+select tests.as_owner();
+create function tests.deep(p_words jsonb) returns jsonb language sql as $$
+  select tests.paper('{"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Café 🧪"}]}', '{"type": "paragraph"}',
+    '{"type": "blockquote", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "a"}, {"type": "hardBreak"}, {"type": "text", "text": "👩‍👩‍👧"}]}]}',
+    jsonb_set('{"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "one"}]},
+      {"type": "orderedList", "attrs": {"start": 1}, "content": [{"type": "listItem", "content": [null]}]}]}]}',
+      '{content,0,content,1,content,0,content,0}', tests.para(tests.words('漢 '), p_words, tests.words(' end'))))
+$$;
+create function tests.deep_words(p_text text) returns jsonb language sql as $$ select tests.words(p_text, tests.mark('suggestion', tests.id('s4'))) $$;
+select results_eq($$ select from_pos, to_pos, words from public.anchored_passage(tests.deep(tests.deep_words('🧪 test')), 'suggestion', tests.id('s4')) $$,
+  $$ values (37, 44, '🧪 test') $$, 'a passage deep in the document');
+select is(public.is_approval(tests.deep(tests.deep_words('🧪 test')), tests.deep(tests.deep_words('trial')), tests.replace_step(f, t, tests.deep_words('trial')), tests.id('s4'), 'trial'),
+  (f, t) = (37, 44), format('replacing %s to %s', f, t))
+from (values (37, 44), (36, 43), (37, 43), (36, 44), (38, 44)) other (f, t);
 
 -- ---- 20 an hour for each person, across projects
 select tests.as_owner();

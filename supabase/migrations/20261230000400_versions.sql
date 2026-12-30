@@ -226,7 +226,10 @@ begin
 end;
 $$;
 
--- Brings back an older version as a new edit. Answers like save_section_steps().
+-- Brings back an older version as a new edit. Answers like save_section_steps(). p_content is the
+-- version's content, and p_steps the one step that replaces everything in the section with it:
+--   [{"stepType": "replace", "from": 0, "to": <size of the current document's content>,
+--     "slice": {"content": <the version's content.content>}}]
 create or replace function public.restore_section_version(
   p_version_id uuid, p_base_version integer, p_client_id text, p_steps jsonb, p_content jsonb
 )
@@ -251,7 +254,9 @@ begin
   if p_base_version is distinct from v_section.version then
     return jsonb_build_object('status', 'conflict', 'version', v_section.version);
   end if;
-  if p_content is distinct from v_old.content then
+  if p_content is distinct from v_old.content
+     or p_steps is distinct from jsonb_build_array(jsonb_build_object('stepType', 'replace', 'from', 0, 'to', public.node_size(v_section.content) - 2,
+                                                                      'slice', jsonb_build_object('content', v_old.content -> 'content'))) then
     raise exception 'that edit is not the version you chose' using errcode = 'check_violation';
   end if;
   if public.without_anchors(v_section.content) = public.without_anchors(v_old.content) then

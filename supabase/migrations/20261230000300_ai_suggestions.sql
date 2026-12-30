@@ -102,17 +102,35 @@ as $$
   where t.node -> 'marks' @> jsonb_build_array(jsonb_build_object('type', p_mark, 'attrs', jsonb_build_object('id', p_id)));
 $$;
 
--- True if the steps put in nothing but plain runs of the suggested words. Postgres can't apply
--- steps, but other browsers will, so the steps mustn't say something the content doesn't.
-create or replace function public.steps_only_insert(p_steps jsonb, p_text text)
+-- The words that carry a mark, with their ProseMirror positions, if they are one unbroken run of
+-- text. No row if there are none, or if anything has been put in between.
+create or replace function public.anchored_passage(p_content jsonb, p_mark text, p_id uuid)
+returns table (from_pos integer, to_pos integer, words text, nodes jsonb)
+language sql immutable set search_path = ''
+as $$
+  select min(n.from_pos), max(n.to_pos), string_agg(n.node ->> 'text', '' order by n.from_pos), jsonb_agg(n.node order by n.from_pos)
+  from public.inline_nodes(p_content) as n
+  where n.node -> 'marks' @> jsonb_build_array(jsonb_build_object('type', p_mark, 'attrs', jsonb_build_object('id', p_id)))
+  having bool_and(n.node ->> 'type' = 'text') and max(n.to_pos) - min(n.from_pos) = sum(n.to_pos - n.from_pos);
+$$;
+
+-- True if the edit puts the suggested words in place of the passage and does nothing else. Postgres
+-- can't apply steps, but other browsers will, so there is only one step it accepts: replace the
+-- passage, from its first position to its last, with the pieces of text that p_content has there.
+create or replace function public.is_approval(p_old jsonb, p_content jsonb, p_steps jsonb, p_id uuid, p_suggested text)
 returns boolean language sql immutable set search_path = ''
 as $$
-  select coalesce(bool_and(
-    s ->> 'stepType' in ('addMark', 'removeMark')
-    or (s ->> 'stepType' = 'replace' and not exists (
-      select 1 from jsonb_path_query(s, 'lax $.slice.content[*]') as n (node)
-      where n.node ->> 'type' is distinct from 'text' or position(n.node ->> 'text' in p_text) = 0))), false)
-  from jsonb_array_elements(case when jsonb_typeof(p_steps) = 'array' then p_steps else '[]' end) as s;
+  select coalesce((
+    select new.words = p_suggested
+      and p_steps = jsonb_build_array(jsonb_build_object('stepType', 'replace', 'from', old.from_pos, 'to', old.to_pos,
+                                                         'slice', jsonb_build_object('content', new.nodes)))
+      and public.text_around_mark(p_content, 'suggestion', p_id) = public.text_around_mark(p_old, 'suggestion', p_id)
+      -- The new words can't bring formatting or links that the old ones didn't have.
+      and not exists (select public.marks_on_passage(p_content, 'suggestion', p_id)
+                      except select public.marks_on_passage(p_old, 'suggestion', p_id))
+      and not exists (select 1 from jsonb_array_elements(new.nodes) as n where n - '{type,text,marks}'::text[] <> '{}')
+    from public.anchored_passage(p_old, 'suggestion', p_id) as old, public.anchored_passage(p_content, 'suggestion', p_id) as new
+  ), false);
 $$;
 
 create or replace function public.request_ai_suggestion(
@@ -140,7 +158,8 @@ begin
   if public.trim_text(p_original) = '' or char_length(p_original) > 4000 then
     raise exception 'select between 1 and 4,000 characters' using errcode = 'check_violation';
   end if;
-  if p_request_id is null or p_kind is null or public.marked_text(v_section.content, 'suggestion', p_request_id) <> p_original then
+  if p_request_id is null or p_kind is null
+     or p_original is distinct from (select words from public.anchored_passage(v_section.content, 'suggestion', p_request_id)) then
     raise exception 'that text has changed, select it again' using errcode = 'check_violation';
   end if;
 
@@ -196,7 +215,7 @@ end;
 $$;
 
 -- append_versioned_steps() is in the next migration, with the version history it writes to.
--- Approving needs the edit itself (p_base_version, p_client_id, p_steps, p_content); rejecting
+-- Approving needs the edit itself (p_base_version, p_client_id, p_steps, p_content; see is_approval()); rejecting
 -- doesn't. Returns {"status": "saved" | "conflict" | "text_changed", "version"}. On 'text_changed'
 -- nothing is applied and the suggestion stays open.
 create or replace function public.decide_ai_suggestion(
@@ -232,18 +251,13 @@ begin
   v_version := v_section.version;
 
   if p_decision = 'approved' then
-    if public.marked_text(v_section.content, 'suggestion', p_suggestion_id) <> v_suggestion.original then
+    if v_suggestion.original is distinct from (select words from public.anchored_passage(v_section.content, 'suggestion', p_suggestion_id)) then
       return jsonb_build_object('status', 'text_changed', 'version', v_section.version);
     end if;
     if p_base_version is distinct from v_section.version then
       return jsonb_build_object('status', 'conflict', 'version', v_section.version);
     end if;
-    if public.marked_text(p_content, 'suggestion', p_suggestion_id) is distinct from v_suggestion.suggested
-       or public.text_around_mark(p_content, 'suggestion', p_suggestion_id)
-          is distinct from public.text_around_mark(v_section.content, 'suggestion', p_suggestion_id)
-       or exists (select public.marks_on_passage(p_content, 'suggestion', p_suggestion_id)
-                  except select public.marks_on_passage(v_section.content, 'suggestion', p_suggestion_id))
-       or not public.steps_only_insert(p_steps, v_suggestion.suggested) then
+    if not public.is_approval(v_section.content, p_content, p_steps, p_suggestion_id, v_suggestion.suggested) then
       raise exception 'that edit is not the approved suggestion' using errcode = 'check_violation';
     end if;
     v_version := public.append_versioned_steps(v_section, p_client_id, p_steps, p_content);
@@ -276,7 +290,8 @@ revoke all on public.ai_requests, public.ai_suggestions, public.ai_suggestion_de
 grant select on public.ai_requests, public.ai_suggestions, public.ai_suggestion_decisions to authenticated;
 
 revoke execute on function public.text_around_mark(jsonb, text, uuid),
-  public.marks_on_passage(jsonb, text, uuid), public.steps_only_insert(jsonb, text),
+  public.marks_on_passage(jsonb, text, uuid), public.anchored_passage(jsonb, text, uuid),
+  public.is_approval(jsonb, jsonb, jsonb, uuid, text),
   public.request_ai_suggestion(uuid, uuid, public.suggestion_kind, text),
   public.record_ai_suggestion(uuid, text, text, text),
   public.decide_ai_suggestion(uuid, public.suggestion_decision, text, integer, text, jsonb, jsonb)

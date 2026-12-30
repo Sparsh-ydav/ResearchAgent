@@ -39,6 +39,18 @@ create trigger comments_no_truncate
   before truncate on public.comments
   for each statement execute function public.prevent_mutation();
 
+-- A thread can be resolved and reopened. Nothing else about it ever changes.
+create trigger comment_threads_only_resolve
+  before update on public.comment_threads
+  for each row when (to_jsonb(old) - '{resolved_at,resolved_by}'::text[] is distinct from to_jsonb(new) - '{resolved_at,resolved_by}'::text[])
+  execute function public.prevent_mutation();
+create trigger comment_threads_no_delete
+  before delete on public.comment_threads
+  for each row execute function public.prevent_mutation();
+create trigger comment_threads_no_truncate
+  before truncate on public.comment_threads
+  for each statement execute function public.prevent_mutation();
+
 -- When each person last looked at a thread. Private to them, and not part of the project's record.
 create table public.comment_reads (
   thread_id uuid not null references public.comment_threads (id) on delete restrict,
@@ -104,6 +116,78 @@ begin
     p_node := jsonb_set(p_node, '{content}', to_jsonb(v_content));
   end if;
   return p_node;
+end;
+$$;
+
+-- How much room a node takes in ProseMirror's positions: text one per UTF-16 unit (so most emoji
+-- take two), a line break one, and any other node its content and two. A line break is the only
+-- leaf in src/lib/sync/schema.ts; tests/unit/positions.test.ts fails if another is added.
+create or replace function public.node_size(p_node jsonb)
+returns integer language plpgsql immutable set search_path = ''
+as $$
+declare
+  v_child jsonb;
+  v_size integer := 2;
+begin
+  if p_node ->> 'type' = 'text' then
+    return char_length(p_node ->> 'text') + char_length(regexp_replace(p_node ->> 'text', '[\u0001-\uffff]+', '', 'g'));
+  elsif p_node ->> 'type' = 'hardBreak' then
+    return 1;
+  end if;
+  if jsonb_typeof(p_node -> 'content') = 'array' then
+    for v_child in select value from jsonb_array_elements(p_node -> 'content') loop
+      v_size := v_size + public.node_size(v_child);
+    end loop;
+  end if;
+  return v_size;
+end;
+$$;
+
+-- Every piece of text and line break in a document, with its ProseMirror positions.
+-- Pieces that touch are in the same block.
+create or replace function public.inline_nodes(p_node jsonb, p_start integer default 0)
+returns table (from_pos integer, to_pos integer, node jsonb)
+language plpgsql immutable set search_path = ''
+as $$
+declare
+  v_child jsonb;
+begin
+  to_pos := p_start;
+  if jsonb_typeof(p_node -> 'content') is distinct from 'array' then return; end if;
+  for v_child in select value from jsonb_array_elements(p_node -> 'content') loop
+    from_pos := to_pos;
+    to_pos := from_pos + public.node_size(v_child);
+    if v_child ->> 'type' in ('text', 'hardBreak') then
+      node := v_child;
+      return next;
+    else
+      return query select * from public.inline_nodes(v_child, from_pos + 1);
+    end if;
+  end loop;
+end;
+$$;
+
+-- True if the steps mark exactly the words that carry this thread's mark in p_content. Postgres
+-- can't apply steps, but other browsers will, so they mustn't do anything the content doesn't show.
+create or replace function public.steps_add_comment(p_steps jsonb, p_content jsonb, p_id uuid)
+returns boolean language plpgsql immutable set search_path = ''
+as $$
+declare
+  v_mark jsonb := jsonb_build_object('type', 'comment', 'attrs', jsonb_build_object('id', p_id));
+  v_covered int4multirange;
+begin
+  if exists (
+    select 1 from jsonb_array_elements(p_steps) as s
+    where s - '{from,to}'::text[] is distinct from jsonb_build_object('stepType', 'addMark', 'mark', v_mark)
+       or jsonb_typeof(s -> 'from') is distinct from 'number' or jsonb_typeof(s -> 'to') is distinct from 'number'
+  ) then return false; end if;
+  select range_agg(int4range((s ->> 'from')::integer, (s ->> 'to')::integer)) into v_covered from jsonb_array_elements(p_steps) as s;
+  return coalesce(v_covered <@ int4range(0, public.node_size(p_content) - 1), false) and not exists (
+    select 1 from public.inline_nodes(p_content) as n
+    where case when coalesce(n.node -> 'marks' @> jsonb_build_array(v_mark), false)
+      then not v_covered @> int4range(n.from_pos, n.to_pos)
+      else v_covered && int4range(n.from_pos, n.to_pos) end);
+exception when data_exception then return false; -- not a list, or not whole numbers in order
 end;
 $$;
 
@@ -262,11 +346,7 @@ begin
   end if;
 
   v_quote := public.marked_text(p_content, 'comment', p_thread_id);
-  if p_thread_id is null or jsonb_typeof(p_steps) is distinct from 'array' or jsonb_array_length(p_steps) = 0
-     or exists (
-       select 1 from jsonb_array_elements(p_steps) as s
-       where s ->> 'stepType' is distinct from 'addMark' or s -> 'mark' ->> 'type' is distinct from 'comment'
-          or s -> 'mark' -> 'attrs' ->> 'id' is distinct from p_thread_id::text)
+  if p_thread_id is null or not public.steps_add_comment(p_steps, p_content, p_thread_id)
      or public.trim_text(v_quote) = ''
      or public.without_anchors(p_content, p_thread_id) is distinct from public.without_anchors(v_section.content, p_thread_id) then
     raise exception 'select some text to comment on' using errcode = 'check_violation';
@@ -406,6 +486,7 @@ revoke all on public.comment_threads, public.comments, public.comment_reads from
 grant select on public.comment_threads, public.comments, public.comment_reads to authenticated;
 
 revoke execute on function public.content_text(jsonb), public.marked_text(jsonb, text, uuid),
+  public.node_size(jsonb), public.inline_nodes(jsonb, integer), public.steps_add_comment(jsonb, jsonb, uuid),
   public.without_anchors(jsonb, uuid), public.is_annotation(jsonb), public.append_section_steps(public.sections, text, jsonb, jsonb),
   public.open_comment_thread(uuid, uuid, integer, text, jsonb, jsonb, text), public.reply_to_thread(uuid, text),
   public.set_thread_resolved(uuid, boolean), public.mark_thread_read(uuid), public.unread_comments()

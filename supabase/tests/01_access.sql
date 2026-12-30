@@ -12,7 +12,7 @@ select public.save_section_steps(tests.id('p_section'), 0, 'c1', tests.steps(), 
 select tests.sign_in('prof');
 select tests.keep('thread', gen_random_uuid()::text);
 select tests.keep('request', gen_random_uuid()::text);
-select public.open_comment_thread(tests.id('thread'), tests.id('p_section'), 1, 'c', tests.mark_step('comment', tests.id('thread')),
+select public.open_comment_thread(tests.id('thread'), tests.id('p_section'), 1, 'c', tests.mark_step('comment', tests.id('thread'), 'addMark', 1, 6),
   tests.paper(tests.para(tests.words('hello', tests.mark('comment', tests.id('thread'))))), 'Why?');
 select public.mark_thread_read(tests.id('thread'));
 select tests.write(tests.paper(tests.para(tests.words('hello', tests.mark('suggestion', tests.id('request'))))), tests.mark_step('suggestion', tests.id('request')));

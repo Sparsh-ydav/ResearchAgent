@@ -90,7 +90,7 @@ test("everyone working at once causes no deadlock, lost edit or broken log", asy
     const text = (s.content as { content: { content?: { text: string }[] }[] }).content[0].content?.map((n) => n.text).join("");
     if (!text) return;
     const id = randomUUID();
-    const r = await client.rpc("open_comment_thread", { p_thread_id: id, p_section_id: s.id, p_base_version: s.version, p_client_id: "c", p_steps: [{ stepType: "addMark", mark: mark("comment", id), from: 1, to: 2 }], p_content: paper({ type: "text", text, marks: [mark("comment", id)] }), p_body: "x" });
+    const r = await client.rpc("open_comment_thread", { p_thread_id: id, p_section_id: s.id, p_base_version: s.version, p_client_id: "c", p_steps: [{ stepType: "addMark", mark: mark("comment", id), from: 1, to: 1 + text.length }], p_content: paper({ type: "text", text, marks: [mark("comment", id)] }), p_body: "x" });
     // Refused when the section already carries another comment's mark, which this simple edit would drop.
     if (r.error?.message.includes("select some text")) return;
     check(r);

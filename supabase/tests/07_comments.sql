@@ -3,7 +3,7 @@ begin;
 \ir setup.psql
 select no_plan();
 
--- "Soil is dry." with "is" in bold and a link, under a heading, and an empty paragraph.
+-- "Soil is dry." with "dry" at 15 to 18, with "is" in bold and a link, under a heading, and an empty paragraph.
 create function tests.start(p_dry jsonb default tests.words('dry')) returns jsonb language sql as $$
   select tests.paper(
     '{"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Soil"}]}',
@@ -12,10 +12,35 @@ create function tests.start(p_dry jsonb default tests.words('dry')) returns json
 $$;
 create function tests.anchored(variadic p_marks jsonb[]) returns jsonb language sql as $$ select tests.start(tests.words('dry', variadic p_marks)) $$;
 create function tests.open(p_id uuid, p_content jsonb, p_body text default 'Why?', p_steps jsonb default null, p_base integer default null) returns jsonb language sql as $$
-  select public.open_comment_thread(p_id, tests.id('p_section'), coalesce(p_base, (tests.section()).version), 'c', coalesce(p_steps, tests.mark_step('comment', p_id)), p_content, p_body)
+  select public.open_comment_thread(p_id, tests.id('p_section'), coalesce(p_base, (tests.section()).version), 'c', coalesce(p_steps, tests.mark_step('comment', p_id, 'addMark', 15, 18)), p_content, p_body)
 $$;
 select tests.keep(k, gen_random_uuid()::text) from unnest(array['t1', 't2', 't3', 't4']) k;
 select tests.write(tests.start());
+
+-- ---- positions, as ProseMirror itself gives them for this document
+select tests.as_owner();
+create function tests.varied() returns jsonb language sql as $q$ select '{"type":"doc","content":[
+  {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Café 🧪"}]},
+  {"type":"paragraph"},
+  {"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"a"},{"type":"hardBreak"},{"type":"text","text":"👩‍👩‍👧"}]}]},
+  {"type":"bulletList","content":[{"type":"listItem","content":[
+    {"type":"paragraph","content":[{"type":"text","text":"one"}]},
+    {"type":"orderedList","attrs":{"start":1,"type":null},"content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"漢 "},{"type":"text","marks":[{"type":"bold"}],"text":"x"}]}]}]}]}]},
+  {"type":"paragraph","content":[{"type":"text","text":"end"}]}]}'::jsonb $q$;
+select results_eq($$ select from_pos, to_pos, coalesce(node ->> 'text', '') from public.inline_nodes(tests.varied()) $$,
+  $$ values (1, 8, 'Café 🧪'), (13, 14, 'a'), (14, 15, ''), (15, 23, '👩‍👩‍👧'), (28, 31, 'one'), (35, 37, '漢 '), (37, 38, 'x'), (44, 47, 'end') $$,
+  'headings, empty paragraphs, quotes, line breaks, nested lists and emoji are counted as ProseMirror does');
+select is(public.node_size(tests.varied()), 50, 'and so is the whole document');
+select tests.keep('v', gen_random_uuid()::text);
+create function tests.varied_marked() returns jsonb language sql as $$
+  select jsonb_set(jsonb_set(jsonb_set(tests.varied(), '{content,2,content,0,content,1,marks}', m), '{content,2,content,0,content,2,marks}', m), '{content,3,content,0,content,0,content,0,marks}', m)
+  from (select jsonb_build_array(tests.mark('comment', tests.id('v'))) m) x
+$$;
+create function tests.varied_step(p_from integer, p_to integer) returns jsonb language sql as $$ select tests.mark_step('comment', tests.id('v'), 'addMark', p_from, p_to) $$;
+select ok(public.steps_add_comment(tests.varied_step(14, 23) || tests.varied_step(28, 31), tests.varied_marked(), tests.id('v')), 'a comment across blocks, a step for each');
+select ok(public.steps_add_comment(tests.varied_step(14, 31), tests.varied_marked(), tests.id('v')), 'or one step over both, after someone splits the paragraph');
+select ok(not public.steps_add_comment(tests.varied_step(14, 36), tests.varied_marked(), tests.id('v')), 'but not one that goes into other words');
+select ok(not public.steps_add_comment(tests.varied_step(14, 23), tests.varied_marked(), tests.id('v')), 'or leaves some out');
 
 -- ---- opening a thread
 select tests.sign_in('prof');
@@ -55,12 +80,20 @@ select tests.smuggle(label, content) from (values
 select tests.smuggle('steps: ' || label, tests.both(), steps) from (values
   ('none', '[]'::jsonb),
   ('not a list', '{}'),
-  ('typing', tests.insert_step(tests.words('hello'))),
-  ('typing after the mark', tests.mark_step('comment', tests.id('t2')) || tests.insert_step(tests.words('hello'))),
-  ('another mark', tests.mark_step('bold', tests.id('t2'))),
-  ('a suggestion', tests.mark_step('suggestion', tests.id('t2'))),
-  ('another thread''s mark', tests.mark_step('comment', tests.id('t1'))),
-  ('removing a mark', tests.mark_step('comment', tests.id('t2'), 'removeMark'))
+  ('typing', tests.replace_step(15, 18, tests.words('hello'))),
+  ('typing after the mark', tests.mark_step('comment', tests.id('t2'), 'addMark', 15, 18) || tests.replace_step(15, 18, tests.words('hello'))),
+  ('another mark', tests.mark_step('bold', tests.id('t2'), 'addMark', 15, 18)),
+  ('a suggestion', tests.mark_step('suggestion', tests.id('t2'), 'addMark', 15, 18)),
+  ('another thread''s mark', tests.mark_step('comment', tests.id('t1'), 'addMark', 15, 18)),
+  ('removing a mark', tests.mark_step('comment', tests.id('t2'), 'removeMark', 15, 18)),
+  ('too few words', tests.mark_step('comment', tests.id('t2'), 'addMark', 15, 17)),
+  ('too many words', tests.mark_step('comment', tests.id('t2'), 'addMark', 14, 18)),
+  ('other words as well', tests.mark_step('comment', tests.id('t2'), 'addMark', 15, 18) || tests.mark_step('comment', tests.id('t2'), 'addMark', 1, 3)),
+  ('past the end', tests.mark_step('comment', tests.id('t2'), 'addMark', 15, 18) || tests.mark_step('comment', tests.id('t2'), 'addMark', 30, 99)),
+  ('backwards', tests.mark_step('comment', tests.id('t2'), 'addMark', 18, 15)),
+  ('half a character', jsonb_set(tests.mark_step('comment', tests.id('t2'), 'addMark', 15, 18), '{0,from}', '14.5')),
+  ('no positions', tests.mark_step('comment', tests.id('t2')) #- '{0,from}'),
+  ('something extra', jsonb_set(tests.mark_step('comment', tests.id('t2'), 'addMark', 15, 18), '{0,slice}', '{"content": []}'))
 ) bad (label, steps);
 select throws_ok($$ select tests.open(null, tests.both()) $$, '23514', 'select some text to comment on', 'refused: no id');
 select throws_ok(format('select tests.open(tests.id(''t2''), tests.both(), %L)', body), '23514', 'a comment must be 1 to 5,000 characters', 'blank or long comment ' || n)
@@ -73,7 +106,7 @@ select throws_ok($$ select public.open_comment_thread(tests.id('t2'), (select id
 -- A mark that splits a word's text in three is still only a mark.
 select tests.write(tests.doc('One two three.'));
 select tests.sign_in('student');
-select is(tests.open(tests.id('t3'), tests.paper(tests.para(tests.words('One '), tests.words('two', tests.mark('comment', tests.id('t3'))), tests.words(' three.')))) ->> 'status', 'saved', 'a student can comment too');
+select is(tests.open(tests.id('t3'), tests.paper(tests.para(tests.words('One '), tests.words('two', tests.mark('comment', tests.id('t3'))), tests.words(' three.'))), 'x', tests.mark_step('comment', tests.id('t3'), 'addMark', 5, 8)) ->> 'status', 'saved', 'a student can comment too');
 select tests.write(tests.paper(tests.para(tests.words('One '), tests.words(E'\u00a0 ', tests.mark('comment', tests.id('t4'))))));
 select throws_ok($$ select tests.open(tests.id('t4'), (tests.section()).content) $$, '23514', 'select some text to comment on', 'spaces alone can''t be commented on');
 

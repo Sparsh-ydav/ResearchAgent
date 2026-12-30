@@ -71,10 +71,10 @@ create function tests.para(variadic p_words jsonb[]) returns jsonb language sql 
   $$ select jsonb_build_object('type', 'paragraph', 'content', to_jsonb(p_words)) $$;
 create function tests.paper(variadic p_blocks jsonb[]) returns jsonb language sql immutable as
   $$ select jsonb_build_object('type', 'doc', 'content', to_jsonb(p_blocks)) $$;
-create function tests.mark_step(p_type text, p_id uuid, p_step text default 'addMark') returns jsonb language sql immutable as
-  $$ select jsonb_build_array(jsonb_build_object('stepType', p_step, 'mark', tests.mark(p_type, p_id), 'from', 1, 'to', 2)) $$;
-create function tests.insert_step(variadic p_words jsonb[]) returns jsonb language sql immutable as
-  $$ select jsonb_build_array(jsonb_build_object('stepType', 'replace', 'from', 1, 'to', 2, 'slice', jsonb_build_object('content', to_jsonb(p_words)))) $$;
+create function tests.mark_step(p_type text, p_id uuid, p_step text default 'addMark', p_from integer default 1, p_to integer default 2) returns jsonb language sql immutable as
+  $$ select jsonb_build_array(jsonb_build_object('stepType', p_step, 'mark', tests.mark(p_type, p_id), 'from', p_from, 'to', p_to)) $$;
+create function tests.replace_step(p_from integer, p_to integer, variadic p_words jsonb[]) returns jsonb language sql immutable as
+  $$ select jsonb_build_array(jsonb_build_object('stepType', 'replace', 'from', p_from, 'to', p_to, 'slice', jsonb_build_object('content', to_jsonb(p_words)))) $$;
 
 -- Section 2 of project 'p', which most tests work on.
 create function tests.section() returns public.sections language sql stable as
