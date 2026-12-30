@@ -2,19 +2,27 @@ import { type EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
-import { safeNextPath } from "@/lib/redirect";
+import { confirmDestination } from "@/lib/redirect";
 
-// Magic-link landing: exchanges the emailed token_hash for a session, then redirects to `next`.
+/**
+ * Landing point for sign-in emails, which arrive in one of two forms:
+ *   ?code=...        Supabase's standard email. Works in the browser that asked for the link.
+ *   ?token_hash=...  Our own template (supabase/templates/magic_link.html). Works on any device.
+ */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
+  const site = publicEnv.siteUrl();
+  const next = confirmDestination(params.get("next"), site);
+
+  const code = params.get("code");
   const tokenHash = params.get("token_hash");
   const type = params.get("type") as EmailOtpType | null;
-  const site = publicEnv.siteUrl();
-  const next = safeNextPath(params.get("next"), site);
 
-  if (tokenHash && type) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  if (code || (tokenHash && type)) {
+    const { auth } = await createClient();
+    const { error } = code
+      ? await auth.exchangeCodeForSession(code)
+      : await auth.verifyOtp({ type: type!, token_hash: tokenHash! });
     if (!error) return NextResponse.redirect(new URL(next, site));
   }
 

@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
-import { safeNextPath } from "@/lib/redirect";
+import { confirmUrl, safeNextPath } from "@/lib/redirect";
 import { isValidEmail, normalizeEmail } from "@/lib/validation";
 
 export type LoginState = { error?: string; sentTo?: string };
@@ -17,7 +17,7 @@ export async function sendMagicLink(_prev: LoginState, form: FormData): Promise<
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: `${site}${next}`, shouldCreateUser: true },
+    options: { emailRedirectTo: confirmUrl(next, site), shouldCreateUser: true },
   });
 
   if (error) {

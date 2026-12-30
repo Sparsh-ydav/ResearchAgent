@@ -9,7 +9,7 @@ export function LoginForm({ next }: { next?: string }) {
 
   if (state.sentTo) {
     return (
-      <FormStatus success={`Check ${state.sentTo} for a sign-in link. You can close this tab once you've used it.`} />
+      <FormStatus success={`Check ${state.sentTo} for a sign-in link, and open it in this browser.`} />
     );
   }
 

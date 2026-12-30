@@ -283,18 +283,19 @@
       //   "sender_name": "Admin"
       // },
 
-      // Magic-link emails point at /auth/confirm with a token_hash so they work when the link is
-      // requested server-side or opened on another device (no PKCE verifier needed).
-      "template": {
-        "magic_link": {
-          "subject": "Your ResearchMate sign-in link",
-          "content_path": "./supabase/templates/magic_link.html"
-        },
-        "confirmation": {
-          "subject": "Confirm your ResearchMate account",
-          "content_path": "./supabase/templates/magic_link.html"
-        }
-      },
+      // Optional custom sign-in emails. Supabase only allows these on projects with their own SMTP
+      // provider or a paid plan. They carry a token_hash, so the link works on any device; the
+      // standard email only works in the browser that asked for it. Uncomment once SMTP is set up.
+      // "template": {
+      //   "magic_link": {
+      //     "subject": "Your ResearchMate sign-in link",
+      //     "content_path": "./supabase/templates/magic_link.html"
+      //   },
+      //   "confirmation": {
+      //     "subject": "Confirm your ResearchMate account",
+      //     "content_path": "./supabase/templates/magic_link.html"
+      //   }
+      // },
 
       // Uncomment to customize notification email template
       // "notification": {

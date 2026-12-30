@@ -22,7 +22,7 @@ export default async function LoginPage({
     <Sheet figure={0} title="Sign in" intro="We’ll email you a one-time link. No password needed.">
         {error === "link" && (
           <p role="alert" className="mb-6 font-bold text-red-800">
-            That sign-in link is invalid or has expired. Request a new one below.
+            That sign-in link has expired, was already used, or was opened in a different browser. Request a new one below.
           </p>
         )}
         <LoginForm next={next} />
