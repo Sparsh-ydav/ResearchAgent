@@ -1,6 +1,6 @@
 // Database types for supabase-js.
-// Hand-written to match supabase/migrations. Once a local stack is running, regenerate with:
-//   npx supabase gen types typescript --local > src/lib/database.types.ts
+// Hand-written to match supabase/migrations. Regenerate from the linked project with:
+//   npx supabase gen types typescript --remote > src/lib/database.types.ts
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
