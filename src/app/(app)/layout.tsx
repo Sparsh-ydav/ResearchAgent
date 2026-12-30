@@ -7,7 +7,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   return (
     <div className="site flex min-h-screen flex-col">
       <header className="masthead flex-wrap gap-y-0!">
-        <Link href="/projects" className="flex min-h-11 items-center font-display text-2xl font-bold tracking-[-0.02em]">
+        <Link href={user ? "/projects" : "/"} className="flex min-h-11 items-center font-display text-2xl font-bold tracking-[-0.02em]">
           ResearchMate
         </Link>
         {user && (

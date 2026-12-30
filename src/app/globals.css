@@ -8,6 +8,9 @@ body { @apply bg-ground text-ink font-sans text-lg antialiased; }
 @utility btn-primary {
   @apply inline-flex min-h-12 items-center justify-center whitespace-nowrap bg-ink px-6 text-lg font-bold text-stock hover:bg-blue disabled:cursor-not-allowed disabled:opacity-60;
 }
+@utility btn-outline {
+  @apply inline-flex min-h-12 items-center justify-center whitespace-nowrap border-2 border-ink bg-ground px-6 text-lg font-bold text-ink hover:bg-ink hover:text-stock;
+}
 @utility btn-secondary {
   @apply inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap font-bold underline decoration-2 underline-offset-4 hover:text-blue;
 }

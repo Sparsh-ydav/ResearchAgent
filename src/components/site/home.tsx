@@ -249,11 +249,20 @@ function Seal({ hash, className }: { hash: string; className?: string }) {
   );
 }
 
-function Start({ href, className = "" }: { href: string; className?: string }) {
+/** The two ways in. A visitor who opens the guest link gets a temporary account on the way. */
+function WaysIn({ start, guest, className = "" }: { start: string; guest: string | null; className?: string }) {
+  const size = "min-h-14 grow px-4 sm:grow-0 sm:px-7 sm:text-xl";
   return (
-    <a href={href} className={`btn-primary min-h-14 px-7 text-xl ${className}`}>
-      Start a project
-    </a>
+    <div className={`flex flex-wrap gap-3 ${className}`}>
+      <a href={start} className={`btn-primary ${size}`}>
+        Start a project
+      </a>
+      {guest && (
+        <a href={guest} className={`btn-outline ${size}`}>
+          Use as guest
+        </a>
+      )}
+    </div>
   );
 }
 
@@ -265,16 +274,20 @@ const SHARED = overlap(1500);
 export default function HomePage({
   startHref = "/projects/new",
   projectsHref = "/projects",
+  allowGuests = true,
   initialSection = 2,
 }: {
   startHref?: string;
   projectsHref?: string;
+  /** Hides the guest button when sign-in is mandatory. */
+  allowGuests?: boolean;
   initialSection?: number;
 }) {
   const [open, setOpen] = useState(initialSection);
   const [still, setStill] = useState(false);
   const [forged, setForged] = useState(false);
   const section = SECTIONS[open];
+  const guestHref = allowGuests ? projectsHref : null;
 
   return (
     <div className="site overflow-x-clip">
@@ -314,7 +327,7 @@ export default function HomePage({
             <p className="mt-2 font-display text-[clamp(28px,calc(var(--u)*2.5),44px)] leading-[1.04] tracking-[-0.02em]" aria-live="polite">
               {section.ask}
             </p>
-            <Start href={startHref} className="mt-5" />
+            <WaysIn start={startHref} guest={guestHref} className="mt-5" />
             <p className="mt-5 text-base leading-normal">
               {section.caption} Each of the {WORDS.toLocaleString("en")} dots is one word of a paper.
             </p>
@@ -448,7 +461,7 @@ export default function HomePage({
           </h2>
           <div className="last-note">
             <p className="font-display text-3xl leading-tight">Name the project, set a deadline, send your student the link.</p>
-            <Start href={startHref} className="mt-6" />
+            <WaysIn start={startHref} guest={guestHref} className="mt-6" />
             <p className="mt-6 text-base leading-normal">Still in draft: {IN_THE_WORKS.join(", ")}.</p>
           </div>
         </section>
