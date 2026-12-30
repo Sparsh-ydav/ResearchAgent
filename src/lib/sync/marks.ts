@@ -4,7 +4,7 @@ import { Transform, type Step } from "@tiptap/pm/transform";
 
 /** The marks that tie a passage to something outside the text. */
 export type AnchorName = "comment" | "suggestion";
-const ANCHORS: string[] = ["comment", "suggestion"] satisfies AnchorName[];
+export const ANCHORS: readonly string[] = ["comment", "suggestion"] satisfies AnchorName[];
 
 /** A new id. crypto.randomUUID() would need https. */
 export function newAnchorId(): string {

@@ -23,6 +23,7 @@ import { Toolbar } from "./toolbar";
 import { useComments } from "./use-comments";
 import { useLiveEditor } from "./use-live-editor";
 import { useLoaded } from "./use-loaded";
+import { VersionControls } from "./version-controls";
 import { useProjectChannel } from "./use-project-channel";
 
 type Facts = { status: SectionStatus; word_count: number; last_edited_at: string | null; last_edited_by: string | null };
@@ -353,6 +354,7 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
           </dl>
         </div>
         <div className="workspace-notes">
+          <VersionControls sectionId={section.id} path={`/projects/${projectId}/paper/${section.id}/versions`} canSave={!isProfessor} session={session} />
           <SuggestionsPanel
             suggestions={suggestions}
             failed={suggestionsFailed}

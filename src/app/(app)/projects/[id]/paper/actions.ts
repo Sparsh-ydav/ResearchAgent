@@ -9,6 +9,7 @@ import { sameJson } from "@/lib/sync/json";
 import { PaperError, applySteps, checkDoc, parseDoc } from "@/lib/sync/schema";
 import type { SaveResult } from "@/lib/sync/session";
 import { replay, stepFetcher } from "@/lib/sync/steps";
+import { restoreStep } from "@/lib/versions";
 
 const EXPIRED = "Your session has expired. Sign in again.";
 
@@ -128,6 +129,46 @@ export async function decideSuggestion(suggestionId: string, decision: Suggestio
     if (error) return { error: friendlyDbError(error, failed.error) };
     if (data.status === "saved") return {};
     if (data.status === "text_changed") return { error: CHANGED };
+  }
+  return failed;
+}
+
+/** `version` is the one on the student's screen, with every edit saved. */
+export async function saveVersion(sectionId: string, version: number): Promise<ActionResult> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { error } = await supabase.rpc("save_section_version", { p_section_id: sectionId, p_version: version });
+  return error ? { error: friendlyDbError(error, "We couldn't save a version. Please try again.") } : {};
+}
+
+/** Brings back an older version, as one edit on top of all others. */
+export async function restoreVersion(versionId: string): Promise<ActionResult> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const failed = { error: "We couldn't restore this version. Please try again." };
+
+  const { data: old } = await supabase.from("section_versions").select("section_id, content").eq("id", versionId).maybeSingle();
+  if (!old) return failed;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data: section } = await supabase.from("sections").select("version, content").eq("id", old.section_id).maybeSingle();
+    if (!section) return failed;
+    let step;
+    try {
+      const doc = parseDoc(old.content);
+      if (!sameJson(doc.toJSON(), old.content)) throw new PaperError("The stored version isn't in the usual form");
+      step = restoreStep(parseDoc(section.content), doc);
+    } catch {
+      return { error: "This text is damaged, so it can't be restored." };
+    }
+    const { data, error } = await supabase.rpc("restore_section_version", {
+      p_version_id: versionId,
+      p_base_version: section.version,
+      p_client_id: `restore-${versionId}`,
+      p_steps: [step.toJSON() as Json],
+      p_content: old.content,
+    });
+    if (error) return { error: friendlyDbError(error, failed.error) };
+    if (data.status === "saved") return {};
   }
   return failed;
 }

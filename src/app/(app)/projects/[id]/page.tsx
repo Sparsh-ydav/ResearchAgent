@@ -173,20 +173,32 @@ export default async function ProjectPage({ params }: Params) {
           </div>
 
           {isProfessor && (
-            <section aria-labelledby="settings-heading" className="part min-w-0">
-              <h2 id="settings-heading" className="part-title">
-                Project settings
-              </h2>
-              <SettingsForm
-                projectId={id}
-                defaults={{
-                  title: project.title,
-                  description: project.description,
-                  deadline: project.deadline,
-                  citation_style: project.citation_style,
-                }}
-              />
-            </section>
+            <div className="grid min-w-0 grid-cols-1 gap-14">
+              <section aria-labelledby="viva-heading" className="part">
+                <h2 id="viva-heading" className="part-title">
+                  Viva package
+                </h2>
+                <p className="mb-4">The paper with its full record: versions, comments, AI suggestions and sources, to prepare the viva voce.</p>
+                <Link href={`/projects/${id}/viva`} className="btn-outline">
+                  Open the viva package
+                </Link>
+              </section>
+
+              <section aria-labelledby="settings-heading" className="part">
+                <h2 id="settings-heading" className="part-title">
+                  Project settings
+                </h2>
+                <SettingsForm
+                  projectId={id}
+                  defaults={{
+                    title: project.title,
+                    description: project.description,
+                    deadline: project.deadline,
+                    citation_style: project.citation_style,
+                  }}
+                />
+              </section>
+            </div>
           )}
         </div>
       </div>
