@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { aiConfigured } from "@/lib/ai/suggest";
 import { SectionWorkspace } from "@/components/editor/section-workspace";
 import { titleSize } from "@/components/sheet";
 import { memberName } from "@/lib/sections";
@@ -38,6 +39,8 @@ export default async function SectionPage({ params }: Params) {
   ]);
   if (!project || !section) notFound();
 
+  const access = !aiConfigured() ? "unavailable" : user.is_anonymous ? "guest" : "ready";
+
   return (
     <>
       <div className="px-(--edge) pb-8 pt-6">
@@ -55,6 +58,7 @@ export default async function SectionPage({ params }: Params) {
         members={(members ?? []).map((m) => ({ user_id: m.user_id, name: memberName(m.users) }))}
         userId={user.id}
         isProfessor={members?.find((m) => m.user_id === user.id)?.role !== "student"}
+        access={access}
       />
     </>
   );

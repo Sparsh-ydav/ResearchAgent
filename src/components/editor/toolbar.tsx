@@ -20,7 +20,7 @@ const letter = (text: string, className = "") => (
 type Tool = { name: string; face?: React.ReactNode; on?: boolean; off?: boolean; run(): void };
 
 /** One stop in the tab order; arrow keys move between the buttons. Readers get only the comment button. */
-export function Toolbar({ editor, label, canEdit, onComment }: { editor: Editor; label: string; canEdit: boolean; onComment(): void }) {
+export function Toolbar({ editor, label, canEdit, onComment, onImprove }: { editor: Editor; label: string; canEdit: boolean; onComment(): void; onImprove?(): void }) {
   const [current, setCurrent] = useState(0);
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState("");
@@ -40,7 +40,7 @@ export function Toolbar({ editor, label, canEdit, onComment }: { editor: Editor;
       undo: e.can().undo(),
       redo: e.can().redo(),
       selected: !e.state.selection.empty,
-      note: noteAtCursor(e.state)?.name === "comment",
+      note: noteAtCursor(e.state)?.name,
     }),
   });
 
@@ -67,7 +67,8 @@ export function Toolbar({ editor, label, canEdit, onComment }: { editor: Editor;
   ];
   const tools: Tool[] = [
     ...(canEdit ? formatting : []),
-    { name: now.note ? "Open comment" : "Comment", off: !now.selected && !now.note, run: onComment },
+    { name: now.note ? `Open ${now.note}` : "Comment", off: !now.selected && !now.note, run: onComment },
+    ...(onImprove ? [{ name: "Improve", off: !now.selected, run: onImprove }] : []),
   ];
 
   function onKeyDown(event: KeyboardEvent) {

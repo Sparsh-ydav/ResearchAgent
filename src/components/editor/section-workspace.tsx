@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent } from "@tiptap/react";
 import { openThread, saveSteps } from "@/app/(app)/projects/[id]/paper/actions";
-import type { Json, SectionStatus } from "@/lib/database.types";
+import type { Step } from "@tiptap/pm/transform";
+import type { Json, SectionStatus, SuggestionKind } from "@/lib/database.types";
 import { formatDateTime } from "@/lib/format";
 import { viewerNames, wordLabel, type Member } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
-import { addAnchor, anchoredPassages, newAnchorId, trimRange } from "@/lib/sync/marks";
+import { loadSuggestions, passageProblem } from "@/lib/suggestions";
+import { addAnchor, anchoredPassages, newAnchorId, removeAnchor, trimRange, type AnchorName } from "@/lib/sync/marks";
 import { parseStepsMessage } from "@/lib/sync/session";
 import { stepFetcher } from "@/lib/sync/steps";
 import { countWords } from "@/lib/words";
@@ -16,9 +18,11 @@ import { LostWords } from "./lost-words";
 import { draftRange, noteAtCursor, setNotes, type NoteRef } from "./notes";
 import { SaveStatus } from "./save-status";
 import { StatusControls } from "./status-controls";
+import { SuggestionsPanel, type Access, type Ask } from "./suggestions-panel";
 import { Toolbar } from "./toolbar";
 import { useComments } from "./use-comments";
 import { useLiveEditor } from "./use-live-editor";
+import { useLoaded } from "./use-loaded";
 import { useProjectChannel } from "./use-project-channel";
 
 type Facts = { status: SectionStatus; word_count: number; last_edited_at: string | null; last_edited_by: string | null };
@@ -29,10 +33,12 @@ type Props = {
   members: Member[];
   userId: string;
   isProfessor: boolean;
+  /** Whether this person can ask for AI suggestions. */
+  access: Access;
 };
 
 /** One section of the paper: the student writes, everyone else reads along. */
-export function SectionWorkspace({ projectId, section, members, userId, isProfessor }: Props) {
+export function SectionWorkspace({ projectId, section, members, userId, isProfessor, access }: Props) {
   const [facts, setFacts] = useState<Facts>(section);
   const [words, setWords] = useState(section.word_count);
   const [lost, setLost] = useState<string[]>([]);
@@ -62,14 +68,26 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
   const [positions, setPositions] = useState(new Map<string, number>());
   const panel = useRef<HTMLDivElement>(null);
 
-  /** Brings a thread into view beside the text. With `focus`, also takes the keyboard there. */
+  const { data: suggestions, failed: suggestionsFailed, refresh: refreshSuggestions } = useLoaded(
+    useCallback(() => loadSuggestions(supabase, section.id), [supabase, section.id]),
+  );
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  /** The words each suggestion is about, as they are now. Null if they are no longer in one piece. */
+  const [originals, setOriginals] = useState(new Map<string, string | null>());
+  const applicable = useMemo(
+    () => new Set(suggestions?.filter((s) => !s.decision && originals.get(s.id) === s.original).map((s) => s.id)),
+    [suggestions, originals],
+  );
+
+  /** Brings a comment or suggestion into view beside the text. With `focus`, also takes the keyboard there. */
   function openNote({ id }: NoteRef, focus = false) {
     setActive(id);
     requestAnimationFrame(() => {
-      const item = panel.current?.querySelector<HTMLElement>(`[data-thread="${id}"]`);
+      const item = panel.current?.querySelector<HTMLElement>(`[data-note="${id}"]`);
       if (!item || !panel.current) return;
       if (focus) {
-        item.querySelector("button")?.focus({ preventScroll: true });
+        (item.querySelector<HTMLElement>("[aria-expanded]") ?? item).focus({ preventScroll: true });
         item.scrollIntoView({ block: "nearest" });
       } else {
         // Someone who clicked in the text keeps their place in it: only the panel scrolls.
@@ -78,16 +96,74 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
     });
   }
 
-  /** Starts a comment on the selection, or goes to the one at the cursor. */
-  function comment() {
-    if (!editor) return;
-    const note = noteAtCursor(editor.state);
-    if (note) return openNote(note, true);
-    const range = trimRange(editor.state.doc, editor.state.selection);
-    if (!range) return;
+  /** Holds on to the selected words while something is written about them. */
+  function holdSelection() {
+    const range = editor && trimRange(editor.state.doc, editor.state.selection);
+    if (!range) return null;
     editor.view.dispatch(setNotes(editor.state.tr, { draft: range }));
-    setDraft({ id: newAnchorId(), quote: editor.state.doc.textBetween(range.from, range.to, " ", " ") });
-    panel.current?.scrollTo({ top: 0 });
+    return { range, quote: editor.state.doc.textBetween(range.from, range.to, " ", " ") };
+  }
+
+  /** Starts a comment on the selection, or goes to the note at the cursor. */
+  function comment() {
+    const note = editor && noteAtCursor(editor.state);
+    if (note) return openNote(note, true);
+    const held = holdSelection();
+    if (!held) return;
+    if (!asking) setAsk(null);
+    setDraft({ id: newAnchorId(), quote: held.quote });
+  }
+
+  function improve() {
+    const held = !asking && holdSelection();
+    if (!held) return;
+    setDraft(null);
+    setAsk({ quote: held.quote, problem: passageProblem(editor!.state.doc, held.range) });
+  }
+
+  /** Marks the words, saves that like any edit, then asks the model about them. Answers with what went wrong. */
+  async function requestSuggestion(kind: SuggestionKind): Promise<string | null> {
+    const range = editor && draftRange(editor.state);
+    if (!range || !session) return "Those words were deleted. Select some others.";
+    const problem = passageProblem(editor.state.doc, range);
+    if (problem) return problem;
+
+    const id = newAnchorId();
+    const apply = (steps: Step[]) => {
+      const tr = editor.state.tr.setMeta("addToHistory", false);
+      steps.forEach((step) => tr.step(step));
+      return tr;
+    };
+    const giveUp = (reason: string) => {
+      if (editor.isDestroyed) return reason;
+      const passage = anchoredPassages(editor.state.doc, "suggestion").get(id)?.[0];
+      const tr = apply(removeAnchor(editor.state.doc, "suggestion", id));
+      const free = !draftRange(editor.state); // or else a comment was started meanwhile
+      editor.view.dispatch(free && passage ? setNotes(tr, { draft: passage }) : tr);
+      if (!free) setAsk((now) => now && { ...now, problem: reason });
+      return reason;
+    };
+
+    setAsking(id);
+    try {
+      editor.view.dispatch(setNotes(apply(addAnchor(editor.state.doc, range, "suggestion", id)), { draft: null }));
+      if (!(await session.flush())) return giveUp("Your latest edits aren't saved yet. Try again once they are.");
+      const response = await fetch(`/projects/${projectId}/paper/${section.id}/suggest`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, kind }),
+      });
+      const { error } = (await response.json()) as { error?: string };
+      if (error) return giveUp(error);
+    } catch {
+      return giveUp("We lost the connection. Please try again.");
+    } finally {
+      setAsking(null);
+    }
+    setAsk(null);
+    await refreshSuggestions();
+    openNote({ name: "suggestion", id }, true);
+    return null;
   }
 
   function endDraft() {
@@ -113,18 +189,23 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
     return null;
   }
 
-  /** Puts the cursor at a thread's words. */
-  function showInText(id: string) {
-    const passage = editor && anchoredPassages(editor.state.doc, "comment").get(id)?.at(-1);
+  /** Puts the cursor at the words a comment or suggestion is about. */
+  function showInText(name: AnchorName, id: string) {
+    setActive(id);
+    const passage = editor && anchoredPassages(editor.state.doc, name).get(id)?.at(-1);
     if (passage) editor.chain().setTextSelection(passage.to).focus().scrollIntoView().run();
   }
 
-  // The text shows open threads, and the one being read.
+  // The text shows open threads, the one being read, and suggestions that wait for a decision.
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    const shown: NoteRef[] = (threads ?? []).map((t) => ({ name: "comment", id: t.id, quiet: !!t.resolved_at }));
+    const shown: NoteRef[] = [
+      ...(threads ?? []).map((t) => ({ name: "comment" as const, id: t.id, quiet: !!t.resolved_at })),
+      ...(suggestions ?? []).filter((s) => !s.decision).map(({ id }) => ({ name: "suggestion" as const, id })),
+      ...(asking ? [{ name: "suggestion" as const, id: asking }] : []),
+    ];
     editor.view.dispatch(setNotes(editor.state.tr, { shown, active }));
-  }, [editor, threads, active]);
+  }, [editor, threads, suggestions, asking, active]);
 
   const request = useRef(0);
   const refreshFacts = useCallback(async () => {
@@ -148,11 +229,13 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
           void refreshFacts();
         } else if (event === "sections") void refreshFacts();
         else if (event === "comments") void refreshComments();
+        else if (event === "suggestions") void refreshSuggestions();
       },
       onJoined() {
         session?.catchUp();
         void refreshFacts();
         void refreshComments();
+        void refreshSuggestions();
       },
     },
     userId,
@@ -166,6 +249,7 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
       timer = undefined;
       setWords(countWords(editor.getJSON()));
       setPositions(new Map([...anchoredPassages(editor.state.doc, "comment")].map(([id, [{ from }]]) => [id, from])));
+      setOriginals(new Map([...anchoredPassages(editor.state.doc, "suggestion")].map(([id, parts]) => [id, parts.length === 1 ? parts[0].text : null])));
     };
     const onUpdate = () => {
       setTooLong(false);
@@ -201,7 +285,7 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-x-6">
-                  {editor && <Toolbar editor={editor} label={`Format ${section.title}`} canEdit onComment={comment} />}
+                  {editor && <Toolbar editor={editor} label={`Format ${section.title}`} canEdit onComment={comment} onImprove={improve} />}
                   <SaveStatus status={status} onRetry={() => { session?.retry(); editor?.commands.focus(); }} />
                 </div>
               )}
@@ -254,6 +338,24 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
           </dl>
         </div>
         <div className="workspace-notes">
+          <SuggestionsPanel
+            suggestions={suggestions}
+            failed={suggestionsFailed}
+            members={members}
+            isProfessor={isProfessor}
+            access={access}
+            applicable={applicable}
+            active={active}
+            ask={ask}
+            onAsk={requestSuggestion}
+            onCancel={() => {
+              setAsk(null);
+              endDraft();
+              editor?.commands.focus();
+            }}
+            onShow={(id) => showInText("suggestion", id)}
+            onChanged={refreshSuggestions}
+          />
           <CommentsPanel
             threads={threads}
             failed={failed}
@@ -263,7 +365,7 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
             active={active}
             draft={draft && draft.quote}
             onOpen={setActive}
-            onShow={showInText}
+            onShow={(id) => showInText("comment", id)}
             onRead={markRead}
             onChanged={refreshComments}
             onSubmit={submitComment}

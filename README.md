@@ -202,9 +202,30 @@ erDiagram
         uuid user_id PK
         timestamptz read_at
     }
+    AI_REQUESTS {
+        uuid id PK
+        uuid section_id FK
+        suggestion_kind kind
+        text original
+        uuid requested_by FK
+    }
+    AI_SUGGESTIONS {
+        uuid id PK
+        uuid section_id FK
+        text original
+        text suggested
+        text model
+        text prompt_version
+    }
+    AI_SUGGESTION_DECISIONS {
+        uuid suggestion_id PK
+        suggestion_decision decision
+        text note
+        uuid decided_by FK
+    }
 ```
 
-Later features add `section_versions` and `ai_suggestions`.
+Later features add `section_versions`.
 
 ### Integrity rules
 
@@ -218,6 +239,7 @@ Later features add `section_versions` and `ai_suggestions`.
 - `section_steps` is append-only, like `activity_log`. `sections.steps_hash` fingerprints every step so far and is copied into the activity log.
 - The activity log gets one `section.edited` entry per person and section every 15 minutes. The steps themselves are all kept.
 - `comments` is append-only. Threads can be resolved and reopened by any member, and both are logged. A professor's comment may add its own mark to the text and change nothing else; the database checks that the words are the same.
+- `ai_requests`, `ai_suggestions` and `ai_suggestion_decisions` are append-only. A decision is final. Only the server's secret key can store a suggestion, and only a professor can decide one.
 - When someone last read a thread (`comment_reads`) is visible only to them and is not logged.
 - PDFs (up to 20 MB) are in a private Storage bucket. Only the project's members can open them, and nobody can replace or delete one through the API.
 - Live updates use a private Realtime topic per project, open to its members only. Browsers can announce who is viewing, but only the database can announce edits.
@@ -228,6 +250,7 @@ Later features add `section_versions` and `ai_suggestions`.
 src/app/                Next.js routes (login, auth/confirm, projects, invite)
 src/components/         shared UI, the figure kit and the editor
 src/lib/                env, Supabase clients, validation, DB types
+src/lib/ai/             the request to the AI model, and checks on its answer
 src/lib/sync/           live editing: schema, sync, reload recovery, realtime
 supabase/migrations/    SQL schema, RLS, functions (one migration per feature)
 supabase/seed.sql       dev seed

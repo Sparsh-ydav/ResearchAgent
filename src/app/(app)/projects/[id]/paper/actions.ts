@@ -1,8 +1,9 @@
 "use server";
 
-import type { Json, SectionStatus } from "@/lib/database.types";
+import type { Json, SectionStatus, SuggestionDecision } from "@/lib/database.types";
 import { friendlyDbError } from "@/lib/errors";
 import { MAX_TITLE } from "@/lib/sections";
+import { MAX_NOTE, approvalStep } from "@/lib/suggestions";
 import { getUser } from "@/lib/supabase/server";
 import { sameJson } from "@/lib/sync/json";
 import { PaperError, applySteps, checkDoc, parseDoc } from "@/lib/sync/schema";
@@ -85,6 +86,50 @@ export async function setThreadResolved(threadId: string, resolved: boolean): Pr
   if (!user) return { error: EXPIRED };
   const { error } = await supabase.rpc("set_thread_resolved", { p_thread_id: threadId, p_resolved: resolved });
   return error ? { error: friendlyDbError(error, `We couldn't ${resolved ? "resolve" : "reopen"} this thread. Please try again.`) } : {};
+}
+
+const CHANGED = "The original text has changed since, so this suggestion can't be applied.";
+
+/**
+ * Approves or rejects an AI suggestion. For an approval, the edit is made here from the stored text
+ * and suggestion, so nothing the browser sends can end up in the paper.
+ */
+export async function decideSuggestion(suggestionId: string, decision: SuggestionDecision, note: string): Promise<ActionResult> {
+  if (note.length > MAX_NOTE) return { error: `A note can have at most ${MAX_NOTE.toLocaleString("en-GB")} characters.` };
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const failed = { error: `We couldn't ${decision === "approved" ? "approve" : "reject"} this suggestion. Please try again.` };
+
+  // Someone may save an edit between reading the text and storing the new one; then start over.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const args = { p_suggestion_id: suggestionId, p_decision: decision, p_note: note };
+    let edit = {};
+    if (decision === "approved") {
+      const { data: suggestion } = await supabase.from("ai_suggestions").select("id, section_id, original, suggested").eq("id", suggestionId).maybeSingle();
+      if (!suggestion) return failed;
+      const { data: section } = await supabase.from("sections").select("version, content").eq("id", suggestion.section_id).maybeSingle();
+      if (!section) return failed;
+      try {
+        const doc = parseDoc(section.content);
+        const step = approvalStep(doc, suggestion);
+        if (!step) return { error: CHANGED };
+        const steps = [step.toJSON() as Json];
+        edit = {
+          p_base_version: section.version,
+          p_client_id: `approval-${suggestionId}`,
+          p_steps: steps,
+          p_content: applySteps(doc, steps).toJSON() as Json,
+        };
+      } catch {
+        return failed;
+      }
+    }
+    const { data, error } = await supabase.rpc("decide_ai_suggestion", { ...args, ...edit });
+    if (error) return { error: friendlyDbError(error, failed.error) };
+    if (data.status === "saved") return {};
+    if (data.status === "text_changed") return { error: CHANGED };
+  }
+  return failed;
 }
 
 /** `version` is the one the person has on screen; the database refuses if there is a newer one. */

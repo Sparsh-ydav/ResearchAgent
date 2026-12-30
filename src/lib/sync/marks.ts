@@ -3,8 +3,8 @@ import { Fragment, Slice as PmSlice } from "@tiptap/pm/model";
 import { Transform, type Step } from "@tiptap/pm/transform";
 
 /** The marks that tie a passage to something outside the text. */
-export type AnchorName = "comment";
-const ANCHORS: string[] = ["comment"] satisfies AnchorName[];
+export type AnchorName = "comment" | "suggestion";
+const ANCHORS: string[] = ["comment", "suggestion"] satisfies AnchorName[];
 
 /** A new id. crypto.randomUUID() would need https. */
 export function newAnchorId(): string {
@@ -59,6 +59,12 @@ export function trimRange(doc: Node, { from, to }: Range): Range | null {
 
 export function addAnchor(doc: Node, range: Range, name: AnchorName, id: string): Step[] {
   return new Transform(doc).addMark(range.from, range.to, doc.type.schema.marks[name].create({ id })).steps;
+}
+
+export function removeAnchor(doc: Node, name: AnchorName, id: string): Step[] {
+  const tr = new Transform(doc);
+  for (const { from, to } of anchoredPassages(doc, name).get(id) ?? []) tr.removeMark(from, to, doc.type.schema.marks[name].create({ id }));
+  return tr.steps;
 }
 
 /** A pasted passage without the anchors that `keep` turns down, so that no id is ever in two places. */

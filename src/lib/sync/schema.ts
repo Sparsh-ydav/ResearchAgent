@@ -45,6 +45,7 @@ export const paperExtensions = [
     underline: false,
   }),
   anchor("comment"),
+  anchor("suggestion"),
 ];
 
 export const paperSchema = getSchema(paperExtensions);

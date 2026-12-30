@@ -173,7 +173,7 @@ function ThreadItem({ thread, unread, members, positions, active, onOpen, onShow
   }
 
   return (
-    <li ref={item} data-thread={thread.id} className={`thread ${open ? "thread-open" : ""}`}>
+    <li ref={item} data-note={thread.id} className={`thread ${open ? "thread-open" : ""}`}>
       <button type="button" aria-expanded={open} onClick={() => onOpen(open ? null : thread.id)} className="thread-summary">
         <Quote text={thread.quoted_text} short={!open} />
         {!open && first && (
