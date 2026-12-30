@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { FormStatus } from "@/components/form-status";
 import type { SourceKind } from "@/lib/database.types";
 import { parseSourceInput, pdfProblem, type SourceErrors } from "@/lib/sources";
@@ -67,13 +68,16 @@ export function AddSourceForm({ projectId }: { projectId: string }) {
     setPending("adding");
     setState({});
     const result = await submit(data);
-    setState(result);
-    setPending(null);
+    // Draw the errors first, so that there is a marked field to move to.
+    flushSync(() => {
+      setState(result);
+      setPending(null);
+    });
     if (result.added) {
       setRound((n) => n + 1);
       stored.current = null;
     } else if (result.errors) {
-      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+      form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
     }
   }
 

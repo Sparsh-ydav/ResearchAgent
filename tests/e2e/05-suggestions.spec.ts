@@ -46,7 +46,9 @@ test("the student asks for two suggestions, and only the approved one enters the
   await expect(text(prof)).toHaveText("We did teh sampling twice.The soil was really dry.");
 
   await items(prof).nth(1).getByLabel("Note").fill("Keep the emphasis.");
-  await items(prof).nth(1).getByRole("button", { name: "Reject" }).click();
+  await items(prof).nth(1).getByRole("button", { name: "Reject" }).press("Enter");
+  await expect(prof.getByText("Suggestion rejected. The text is unchanged.")).toBeVisible();
+  await expect(prof.getByRole("heading", { name: "AI suggestions" })).toBeFocused(); // the button is gone
   await expect(items(prof)).toHaveCount(1);
   await items(prof).first().getByRole("button", { name: "Approve" }).click();
   for (const page of [prof, student]) {

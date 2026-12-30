@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { decideSuggestion } from "@/app/(app)/projects/[id]/paper/actions";
 import { FormStatus } from "@/components/form-status";
@@ -37,12 +37,14 @@ type Props = {
 export function SuggestionsPanel(props: Props) {
   const { suggestions, failed, isProfessor, active, ask } = props;
   const [decided, setDecided] = useState(false);
+  const [outcome, setOutcome] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
   const count = (done: boolean) => suggestions?.filter((s) => !!s.decision === done).length ?? 0;
   const shown = suggestions?.filter((s) => !!s.decision === decided || s.id === active) ?? [];
 
   return (
     <section aria-labelledby="suggestions-heading" className="border-t-[3px] border-ink pt-3">
-      <h2 id="suggestions-heading" className="font-bold">
+      <h2 id="suggestions-heading" ref={heading} tabIndex={-1} className="font-bold">
         AI suggestions
       </h2>
       {ask && <AskForm key={ask.quote} {...props} ask={ask} />}
@@ -54,6 +56,7 @@ export function SuggestionsPanel(props: Props) {
           </button>
         ))}
       </div>
+      <FormStatus success={outcome} />
       {failed && (
         <p role="alert" className="mt-2 font-bold text-red-800">
           We couldn&apos;t load the suggestions. Refresh to try again.
@@ -67,7 +70,16 @@ export function SuggestionsPanel(props: Props) {
       )}
       <ul aria-label="Suggestions" className="mt-2">
         {shown.map((suggestion) => (
-          <Item key={suggestion.id} {...props} suggestion={suggestion} />
+          <Item
+            key={suggestion.id}
+            {...props}
+            suggestion={suggestion}
+            onDecided={(message) => {
+              // The buttons just used are gone, so the keyboard needs somewhere to continue from.
+              setOutcome(message);
+              if (message) heading.current?.focus();
+            }}
+          />
         ))}
       </ul>
     </section>
@@ -141,7 +153,7 @@ function AskForm({ ask, access, onAsk, onCancel }: Props & { ask: Ask }) {
   );
 }
 
-function Item({ suggestion, members, isProfessor, applicable, active, onShow, onChanged }: Props & { suggestion: Suggestion }) {
+function Item({ suggestion, members, isProfessor, applicable, active, onShow, onChanged, onDecided }: Props & { suggestion: Suggestion; onDecided(message: string): void }) {
   const { id, kind, original, suggested, model, requested_by, created_at, decision } = suggestion;
   const parts = useMemo(() => diffWords(original, suggested), [original, suggested]);
   const [note, setNote] = useState("");
@@ -152,9 +164,12 @@ function Item({ suggestion, members, isProfessor, applicable, active, onShow, on
   async function decide(outcome: SuggestionDecision) {
     if (busy) return;
     setBusy(true);
-    setError(await decideSuggestion(id, outcome, note.trim()).then((r) => r.error ?? "", () => "We couldn't reach the server. Please try again."));
+    onDecided("");
+    const problem = await decideSuggestion(id, outcome, note.trim()).then((r) => r.error ?? "", () => "We couldn't reach the server. Please try again.");
+    setError(problem);
     await onChanged();
     setBusy(false);
+    if (!problem) onDecided(outcome === "approved" ? "Suggestion approved. It is now in the text." : "Suggestion rejected. The text is unchanged.");
   }
 
   return (

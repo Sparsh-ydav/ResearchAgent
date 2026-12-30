@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { FormStatus } from "@/components/form-status";
 import type { SourceStatus } from "@/lib/database.types";
 import { reviewSource, type ReviewState } from "./actions";
@@ -36,10 +37,13 @@ export function ReviewForm({ projectId, sourceId, title, status, note }: Props) 
     const result = await reviewSource(projectId, sourceId, data).catch(
       (): ReviewState => ({ error: "We couldn't reach the server. Check your connection and try again." }),
     );
-    setState(result);
-    setPending(false);
+    // Draw the errors first, so that there is a marked field to move to.
+    flushSync(() => {
+      setState(result);
+      setPending(false);
+    });
     if (result.saved) toggle(false);
-    else if (result.errors) requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-invalid]")?.focus());
+    else if (result.errors) box.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-invalid]")?.focus();
   }
 
   const verb = status === "pending" ? "Review" : "Change review";

@@ -61,6 +61,7 @@ test("a student adds sources and the professor reviews them, live", async ({ bro
   await review.getByRole("radio", { name: "Questioned" }).check();
   await review.getByRole("button", { name: "Save review" }).click();
   await expect(review.getByRole("textbox")).toHaveAccessibleDescription("Add a note so the student knows what to fix.");
+  await expect(review.getByRole("textbox")).toBeFocused();
   await review.getByRole("textbox").fill("Who collected these?");
   await review.getByRole("button", { name: "Save review" }).click();
   await expect(prof.getByRole("button", { name: "Change review: Field measurements 2024" })).toBeFocused();
