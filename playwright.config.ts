@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { FAKE_KEY, FAKE_MODEL } from "./tests/e2e/fake-gemini.mjs";
 
 // Tests talk to Supabase too (to mint sign-in links), so load the same env as the app.
 try {
@@ -10,6 +11,8 @@ try {
 // Its own port, so it never reuses your dev server (which would lack the test-only env below).
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = `http://localhost:${PORT}`;
+// The AI model's stand-in. Tests never call the real one.
+const AI_PORT = PORT + 1000;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -27,12 +30,27 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], channel: process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI ? undefined : "chrome") },
     },
   ],
-  webServer: {
-    command: process.env.CI ? `npm run build && npm run start -- -p ${PORT}` : `npm run dev -- -p ${PORT}`,
-    url: `${baseURL}/login`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-    // Test users have fake addresses: never email them (protects a hosted project's sender reputation).
-    env: { NEXT_PUBLIC_SITE_URL: baseURL, DISABLE_INVITE_EMAILS: "1" },
-  },
+  webServer: [
+    {
+      command: "node tests/e2e/fake-gemini.mjs",
+      url: `http://127.0.0.1:${AI_PORT}/`,
+      reuseExistingServer: !process.env.CI,
+      env: { FAKE_GEMINI_PORT: String(AI_PORT) },
+    },
+    {
+      command: process.env.CI ? `npm run build && npm run start -- -p ${PORT}` : `npm run dev -- -p ${PORT}`,
+      url: `${baseURL}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+      env: {
+        NEXT_PUBLIC_SITE_URL: baseURL,
+        // Test users have fake addresses: never email them (protects a hosted project's sender reputation).
+        DISABLE_INVITE_EMAILS: "1",
+        AI_PROVIDER: "gemini",
+        AI_MODEL: FAKE_MODEL,
+        AI_API_KEY: FAKE_KEY,
+        AI_BASE_URL: `http://127.0.0.1:${AI_PORT}`,
+      },
+    },
+  ],
 });
