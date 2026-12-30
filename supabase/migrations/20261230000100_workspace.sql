@@ -285,6 +285,9 @@ begin
   end if;
 
   perform 1 from public.projects where id = v_section.project_id for no key update;
+  -- Wait for every save in progress before changing any row. Otherwise a save can wait on a position
+  -- this has already changed, while this waits on the row being saved.
+  perform 1 from public.sections where project_id = v_section.project_id order by id for update;
   select * into v_section from public.sections where id = p_section_id; -- may have moved while waiting
   select count(*) into v_count from public.sections where project_id = v_section.project_id;
   v_to := least(greatest(coalesce(p_position, v_section.position), 1), v_count);
