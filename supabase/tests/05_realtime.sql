@@ -63,7 +63,7 @@ select tests.as_owner();
 select results_eq(
   $$ select event || case when event = 'steps' then format(' %s-%s %s %s', payload ->> 'base_version', payload ->> 'version', payload ->> 'word_count',
        case when jsonb_typeof(payload -> 'steps') = 'array' then 'with steps' else 'without steps' end) else '' end
-     from realtime.messages where topic = tests.val('topic') and private order by inserted_at $$,
+     from realtime.messages where topic = tests.val('topic') and private and event <> 'versions' order by inserted_at $$,
   array['steps 0-2 2 with steps', 'steps 2-3 1 without steps', 'sources', 'sources', 'sections', 'sections'],
   'each change is announced once on the private channel; conflicts aren''t, and very large edits go without their steps');
 select is_empty(

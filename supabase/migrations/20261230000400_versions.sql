@@ -6,6 +6,9 @@
 --   suggestion  a professor approved an AI suggestion
 --   autosave    15 minutes after the first edit that no version holds yet, on the next edit
 --   restore     an older version was brought back (which adds a version; nothing is removed)
+--
+-- Before a suggestion or a restore, edits that no version holds yet are saved as an autosave, so
+-- they can be brought back too and the new version's diff shows only its own change.
 
 create type public.version_reason as enum ('manual', 'status', 'suggestion', 'autosave', 'restore');
 
@@ -54,7 +57,7 @@ declare
   t integer[];    -- LCS lengths, row by row
   i integer;
   j integer;
-  v_out jsonb := '[]'::jsonb;
+  v_out jsonb[] := '{}';
 begin
   while s < n and s < m and a[s + 1] = b[s + 1] loop s := s + 1; end loop;
   while n > s and m > s and a[n] = b[m] loop n := n - 1; m := m - 1; end loop;
@@ -80,11 +83,11 @@ begin
   end if;
   while i <= n loop v_out := v_out || jsonb_build_object('op', 'removed', 'line', i, 'text', a[i]); i := i + 1; end loop;
   while j <= m loop v_out := v_out || jsonb_build_object('op', 'added', 'line', j, 'text', b[j]); j := j + 1; end loop;
-  return v_out;
+  return to_jsonb(v_out);
 end;
 $$;
 
--- Internal. Saves the section as it is now. Callers hold the section's row lock.
+-- Internal. Saves the section as it is now. An autosave belongs to whoever wrote the text last. Callers hold the section's row lock.
 create or replace function public.add_section_version(
   p_section_id uuid, p_reason public.version_reason, p_restored_from uuid default null
 )
@@ -105,7 +108,8 @@ begin
                                        step_version, steps_hash, word_count, diff, author_id)
   values (v_section.project_id, p_section_id, coalesce(v_last.number, 0) + 1, p_reason, p_restored_from, v_section.title,
           v_section.status, v_section.content, v_section.version, v_section.steps_hash, v_section.word_count,
-          public.diff_lines(coalesce(public.content_text(v_last.content), ''), public.content_text(v_section.content)), auth.uid())
+          public.diff_lines(coalesce(public.content_text(v_last.content), ''), public.content_text(v_section.content)),
+          case when p_reason = 'autosave' then coalesce(v_section.last_edited_by, auth.uid()) else auth.uid() end)
   returning id into v_id;
 
   perform public.log_activity(v_section.project_id, 'version.saved', 'section_version', v_id::text,
@@ -122,7 +126,9 @@ create or replace function public.version_on_status_change()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
-  perform public.add_section_version(new.id, 'status');
+  if coalesce(current_setting('app.version_follows', true), '') <> 'yes' then
+    perform public.add_section_version(new.id, 'status');
+  end if;
   return null;
 end;
 $$;
@@ -139,11 +145,15 @@ declare
   v_last public.section_versions;
   v_first timestamptz;
 begin
+  -- Comments aren't edits, and leave last_edited_at alone.
+  if current_setting('app.version_follows', true) = 'yes' or new.last_edited_at is not distinct from old.last_edited_at then
+    return null;
+  end if;
   select * into v_last from public.section_versions where section_id = new.id order by number desc limit 1;
   select created_at into v_first from public.section_steps
   where section_id = new.id and version > coalesce(v_last.step_version, 0)
   order by version limit 1;
-  if v_first <= now() - interval '15 minutes' and new.content is distinct from v_last.content then
+  if v_first <= now() - interval '15 minutes' and public.without_anchors(new.content) is distinct from public.without_anchors(v_last.content) then
     perform public.add_section_version(new.id, 'autosave');
   end if;
   return null;
@@ -153,6 +163,28 @@ create trigger sections_version_on_edit
   after update of version on public.sections
   for each row when (old.status is not distinct from new.status and old.version < new.version)
   execute function public.version_on_edit();
+
+-- Internal. append_section_steps() for a change that gets a version of its own right after: first
+-- saves what no version holds yet, then keeps the triggers above from adding a second copy.
+create or replace function public.append_versioned_steps(
+  p_section public.sections, p_client_id text, p_steps jsonb, p_content jsonb
+)
+returns integer language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_version integer;
+begin
+  if public.without_anchors(p_section.content) is distinct from public.without_anchors(coalesce(
+    (select content from public.section_versions where section_id = p_section.id order by number desc limit 1),
+    '{"type":"doc","content":[{"type":"paragraph"}]}'::jsonb)) then
+    perform public.add_section_version(p_section.id, 'autosave');
+  end if;
+  perform set_config('app.version_follows', 'yes', true);
+  v_version := public.append_section_steps(p_section, p_client_id, p_steps, p_content);
+  perform set_config('app.version_follows', '', true);
+  return v_version;
+end;
+$$;
 
 create or replace function public.version_on_approved_suggestion()
 returns trigger language plpgsql security definer set search_path = ''
@@ -187,9 +219,9 @@ begin
   if p_version is distinct from v_section.version then
     raise exception 'this section has changed since you opened it' using errcode = 'check_violation';
   end if;
-  if v_section.content = coalesce(
+  if public.without_anchors(v_section.content) = public.without_anchors(coalesce(
     (select content from public.section_versions where section_id = p_section_id order by number desc limit 1),
-    '{"type":"doc","content":[{"type":"paragraph"}]}'::jsonb) then
+    '{"type":"doc","content":[{"type":"paragraph"}]}'::jsonb)) then
     raise exception 'nothing has changed since the last version' using errcode = 'check_violation';
   end if;
   return public.add_section_version(p_section_id, 'manual');
@@ -224,11 +256,11 @@ begin
   if p_content is distinct from v_old.content then
     raise exception 'that edit is not the version you chose' using errcode = 'check_violation';
   end if;
-  if v_section.content = v_old.content then
+  if public.without_anchors(v_section.content) = public.without_anchors(v_old.content) then
     raise exception 'the section already reads like that version' using errcode = 'check_violation';
   end if;
 
-  v_version := public.append_section_steps(v_section, p_client_id, p_steps, p_content);
+  v_version := public.append_versioned_steps(v_section, p_client_id, p_steps, p_content);
   perform public.add_section_version(v_section.id, 'restore', p_version_id);
   return jsonb_build_object('status', 'saved', 'version', v_version);
 end;
@@ -242,6 +274,7 @@ grant select on public.section_versions to authenticated;
 
 revoke execute on function public.diff_lines(text, text),
   public.add_section_version(uuid, public.version_reason, uuid), public.version_on_status_change(),
+  public.append_versioned_steps(public.sections, text, jsonb, jsonb),
   public.version_on_edit(), public.version_on_approved_suggestion(),
   public.save_section_version(uuid, integer), public.restore_section_version(uuid, integer, text, jsonb, jsonb)
   from public, anon, authenticated;

@@ -4,7 +4,7 @@
 --     anchor moves with the words. The quoted text is kept too, in case those words are deleted.
 --   * Adding the mark is an edit to the document, so it goes through the same ordered step log. A
 --     professor can't type in the paper, so open_comment_thread() accepts nothing but that mark and
---     checks that the words are unchanged.
+--     checks that everything else in the document is unchanged.
 --   * Comments are append-only. Resolving and reopening are kept in the activity log.
 
 create table public.comment_threads (
@@ -72,6 +72,41 @@ as $$
   where t.node -> 'marks' @> jsonb_build_array(jsonb_build_object('type', p_mark, 'attrs', jsonb_build_object('id', p_id)));
 $$;
 
+-- A document without its comment and suggestion marks (or without those of one id), with the text
+-- they had split joined again. Two documents that differ only in such marks become equal.
+create or replace function public.without_anchors(p_node jsonb, p_id uuid default null)
+returns jsonb language plpgsql immutable set search_path = ''
+as $$
+declare
+  v_marks jsonb;
+  v_child jsonb;
+  v_content jsonb[] := '{}';
+  v_last jsonb;
+begin
+  if jsonb_typeof(p_node -> 'marks') = 'array' then
+    select jsonb_agg(m.mark order by m.i) into v_marks
+    from jsonb_array_elements(p_node -> 'marks') with ordinality as m (mark, i)
+    where not coalesce(m.mark ->> 'type' in ('comment', 'suggestion')
+                       and (p_id is null or m.mark -> 'attrs' ->> 'id' = p_id::text), false);
+    p_node := case when v_marks is null then p_node - 'marks' else jsonb_set(p_node, '{marks}', v_marks) end;
+  end if;
+  if jsonb_typeof(p_node -> 'content') = 'array' then
+    for v_child in select value from jsonb_array_elements(p_node -> 'content') loop
+      v_child := public.without_anchors(v_child, p_id);
+      if v_child ->> 'type' = 'text' and v_last ->> 'type' = 'text' and v_child - 'text' = v_last - 'text' then
+        v_last := jsonb_set(v_last, '{text}', to_jsonb((v_last ->> 'text') || (v_child ->> 'text')));
+        v_content[cardinality(v_content)] := v_last;
+      else
+        v_content := v_content || v_child;
+        v_last := v_child;
+      end if;
+    end loop;
+    p_node := jsonb_set(p_node, '{content}', to_jsonb(v_content));
+  end if;
+  return p_node;
+end;
+$$;
+
 -- True if the steps only add or remove comment and suggestion marks, so the paper reads the same.
 create or replace function public.is_annotation(p_steps jsonb)
 returns boolean language sql immutable set search_path = ''
@@ -118,8 +153,11 @@ begin
   end loop;
 
   v_words := public.count_words(p_content);
-  -- A comment isn't an edit: it leaves the status and "last edited" alone. The words must be the same.
-  v_annotation := public.is_annotation(p_steps) and public.content_text(p_content) = public.content_text(p_section.content);
+  -- A comment isn't an edit: it leaves the status and "last edited" alone. Everything else must be the same.
+  v_annotation := public.is_annotation(p_steps);
+  if v_annotation then
+    v_annotation := public.without_anchors(p_content) = public.without_anchors(p_section.content);
+  end if;
   -- An approval covers the text the professor read, so any later edit reopens the section.
   if not v_annotation and v_status in ('not_started', 'approved') then v_status := 'drafting'; end if;
 
@@ -229,7 +267,7 @@ begin
        where s ->> 'stepType' is distinct from 'addMark' or s -> 'mark' ->> 'type' is distinct from 'comment'
           or s -> 'mark' -> 'attrs' ->> 'id' is distinct from p_thread_id::text)
      or public.trim_text(v_quote) = ''
-     or public.content_text(p_content) <> public.content_text(v_section.content) then
+     or public.without_anchors(p_content, p_thread_id) is distinct from public.without_anchors(v_section.content, p_thread_id) then
     raise exception 'select some text to comment on' using errcode = 'check_violation';
   end if;
   if char_length(v_quote) > 5000 then
@@ -311,6 +349,8 @@ begin
 end;
 $$;
 
+-- Read up to the newest comment there is, not up to now: a reply that is still being saved has an
+-- earlier time, and would never count as unread. (Replies to a thread are saved one at a time.)
 -- Not logged: what someone has looked at is theirs, and would bury the project's record.
 create or replace function public.mark_thread_read(p_thread_id uuid)
 returns void
@@ -323,8 +363,9 @@ begin
                  where t.id = p_thread_id and public.is_project_member(t.project_id)) then
     raise exception 'comment not found' using errcode = 'insufficient_privilege';
   end if;
-  insert into public.comment_reads (thread_id, user_id) values (p_thread_id, auth.uid())
-  on conflict (thread_id, user_id) do update set read_at = clock_timestamp();
+  insert into public.comment_reads (thread_id, user_id, read_at)
+  select p_thread_id, auth.uid(), max(c.created_at) from public.comments c where c.thread_id = p_thread_id
+  on conflict (thread_id, user_id) do update set read_at = greatest(comment_reads.read_at, excluded.read_at);
 end;
 $$;
 
@@ -364,7 +405,7 @@ revoke all on public.comment_threads, public.comments, public.comment_reads from
 grant select on public.comment_threads, public.comments, public.comment_reads to authenticated;
 
 revoke execute on function public.content_text(jsonb), public.marked_text(jsonb, text, uuid),
-  public.is_annotation(jsonb), public.append_section_steps(public.sections, text, jsonb, jsonb),
+  public.without_anchors(jsonb, uuid), public.is_annotation(jsonb), public.append_section_steps(public.sections, text, jsonb, jsonb),
   public.open_comment_thread(uuid, uuid, integer, text, jsonb, jsonb, text), public.reply_to_thread(uuid, text),
   public.set_thread_resolved(uuid, boolean), public.mark_thread_read(uuid), public.unread_comments()
   from public, anon, authenticated;

@@ -53,20 +53,31 @@ select set_config('request.jwt.claims', json_build_object('sub', tests.val('prof
 select isnt_empty($$ select * from public.verify_activity_chain(tests.id('p')) $$, 'and verify_activity_chain() notices the changed dates');
 rollback to savepoint aged;
 
+-- One row in every append-only table.
+select tests.keep('thread', gen_random_uuid()::text);
+select tests.keep('request', gen_random_uuid()::text);
+select tests.write(tests.paper(tests.para(tests.words('a'), tests.words('b', tests.mark('suggestion', tests.id('request'))))));
+select public.request_ai_suggestion(tests.id('request'), tests.id('p_section'), 'grammar', 'b');
+select public.open_comment_thread(tests.id('thread'), tests.id('p_section'), (tests.section()).version, 'c', tests.mark_step('comment', tests.id('thread')),
+  tests.paper(tests.para(tests.words('a', tests.mark('comment', tests.id('thread'))), tests.words('b', tests.mark('suggestion', tests.id('request'))))), 'Why?');
+select tests.sign_in('server');
+select public.record_ai_suggestion(tests.id('request'), 'c', 'm', 'v');
+select tests.sign_in('prof');
+select public.decide_ai_suggestion(tests.id('request'), 'rejected', 'no');
+select tests.as_owner();
+
 -- ---- tampering is refused, even for the tables' owner
 create function tests.append_only(p_who text) returns setof text language plpgsql as $$
 declare v_table text;
 begin
   if p_who = 'owner' then perform tests.as_owner(); else perform set_config('role', p_who, true); end if;
-  foreach v_table in array array['activity_log', 'section_steps'] loop
-    return next throws_ok(format('update public.%I set created_at = now() where project_id = tests.id(''p'')', v_table), '42501', null, p_who || ' can''t update ' || v_table);
+  foreach v_table in array array['activity_log', 'section_steps', 'comments', 'ai_requests', 'ai_suggestions', 'ai_suggestion_decisions', 'section_versions'] loop
+    return next throws_ok(format('update public.%I set project_id = project_id where project_id = tests.id(''p'')', v_table), '42501', null, p_who || ' can''t update ' || v_table);
     return next throws_ok(format('delete from public.%I where project_id = tests.id(''p'')', v_table), '42501', null, p_who || ' can''t delete from ' || v_table);
-    return next throws_ok(format('truncate public.%I', v_table), '42501', null, p_who || ' can''t truncate ' || v_table);
+    return next throws_ok(format('truncate public.%I cascade', v_table), '42501', null, p_who || ' can''t truncate ' || v_table);
   end loop;
   perform tests.as_owner();
 end $$;
-grant usage on schema tests to service_role;
-grant select on tests.vars to service_role;
 select tests.append_only(who) from unnest(array['owner', 'service_role']) who;
 select throws_ok($$ truncate public.projects cascade $$, '42501', null, 'nor by truncating a table they refer to');
 select throws_ok($$ delete from public.projects where id = tests.id('p') $$, null, null, 'nor by deleting the project');

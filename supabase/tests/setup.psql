@@ -2,11 +2,12 @@
 --
 -- People: prof and student belong to project 'p'. outsider is the professor of another project,
 -- 'q', whose student is other_student. guest is an anonymous account. anon is nobody at all.
+-- server is the app's own secret key.
 create schema tests;
-grant usage on schema tests to anon, authenticated;
+grant usage on schema tests to anon, authenticated, service_role;
 
 create table tests.vars (key text primary key, value text);
-grant select, insert, update on tests.vars to anon, authenticated;
+grant select, insert, update on tests.vars to anon, authenticated, service_role;
 
 create function tests.val(p_key text) returns text language sql stable as
   $$ select value from tests.vars where key = p_key $$;
@@ -18,9 +19,9 @@ create function tests.keep(p_key text, p_value text) returns void language sql a
 -- What PostgREST, Storage and Realtime do before running a query for someone.
 create function tests.sign_in(p_who text) returns void language plpgsql as $$
 begin
-  perform set_config('request.jwt.claims', case when p_who = 'anon' then '{"role": "anon"}'
+  perform set_config('request.jwt.claims', case when p_who = 'anon' then '{"role": "anon"}' when p_who = 'server' then '{"role": "service_role"}'
     else json_build_object('role', 'authenticated', 'sub', tests.val(p_who), 'is_anonymous', p_who = 'guest')::text end, true);
-  perform set_config('role', case when p_who = 'anon' then 'anon' else 'authenticated' end, true);
+  perform set_config('role', case p_who when 'anon' then 'anon' when 'server' then 'service_role' else 'authenticated' end, true);
 end $$;
 
 create function tests.as_owner() returns void language plpgsql as $$
@@ -32,8 +33,9 @@ end $$;
 create function tests.add_user(p_who text) returns void language plpgsql as $$
 declare v_id uuid := gen_random_uuid();
 begin
-  insert into auth.users (id, aud, role, email, is_anonymous)
-  values (v_id, 'authenticated', 'authenticated', case when p_who <> 'guest' then p_who || '-' || v_id || '@db.researchmate.test' end, p_who = 'guest');
+  insert into auth.users (id, aud, role, email, is_anonymous, email_confirmed_at)
+  values (v_id, 'authenticated', 'authenticated', case when p_who <> 'guest' then p_who || '-' || v_id || '@db.researchmate.test' end, p_who = 'guest',
+    case when p_who <> 'guest' then now() end);
   perform tests.keep(p_who, v_id::text);
   perform tests.keep(p_who || '_email', p_who || '-' || v_id || '@db.researchmate.test');
 end $$;
@@ -59,6 +61,32 @@ $$;
 create function tests.steps(p_count integer default 1) returns jsonb language sql immutable as $$
   select jsonb_agg(jsonb_build_object('stepType', 'replace', 'from', i, 'to', i)) from generate_series(1, p_count) i
 $$;
+
+-- Text nodes, documents and steps with marks. tests.para('a ', tests.words('b', tests.mark('comment', id))) is "a b".
+create function tests.mark(p_type text, p_id uuid) returns jsonb language sql immutable as
+  $$ select jsonb_build_object('type', p_type, 'attrs', jsonb_build_object('id', p_id)) $$;
+create function tests.words(p_text text, variadic p_marks jsonb[] default '{}') returns jsonb language sql immutable as
+  $$ select jsonb_build_object('type', 'text', 'text', p_text) || case when cardinality(p_marks) > 0 then jsonb_build_object('marks', to_jsonb(p_marks)) else '{}' end $$;
+create function tests.para(variadic p_words jsonb[]) returns jsonb language sql immutable as
+  $$ select jsonb_build_object('type', 'paragraph', 'content', to_jsonb(p_words)) $$;
+create function tests.paper(variadic p_blocks jsonb[]) returns jsonb language sql immutable as
+  $$ select jsonb_build_object('type', 'doc', 'content', to_jsonb(p_blocks)) $$;
+create function tests.mark_step(p_type text, p_id uuid, p_step text default 'addMark') returns jsonb language sql immutable as
+  $$ select jsonb_build_array(jsonb_build_object('stepType', p_step, 'mark', tests.mark(p_type, p_id), 'from', 1, 'to', 2)) $$;
+create function tests.insert_step(variadic p_words jsonb[]) returns jsonb language sql immutable as
+  $$ select jsonb_build_array(jsonb_build_object('stepType', 'replace', 'from', 1, 'to', 2, 'slice', jsonb_build_object('content', to_jsonb(p_words)))) $$;
+
+-- Section 2 of project 'p', which most tests work on.
+create function tests.section() returns public.sections language sql stable as
+  $$ select * from public.sections where id = tests.id('p_section') $$;
+-- The student saves this text on top of whatever is there.
+create function tests.write(p_content jsonb, p_steps jsonb default tests.steps()) returns void language plpgsql as $$
+begin
+  perform tests.sign_in('student');
+  if public.save_section_steps(tests.id('p_section'), (tests.section()).version, 'c', p_steps, p_content) ->> 'status' <> 'saved' then
+    raise exception 'not saved';
+  end if;
+end $$;
 
 -- As the Storage API stores a file for whoever is signed in.
 create function tests.upload(p_path text) returns void language sql as $$

@@ -5,8 +5,6 @@ select no_plan();
 
 create function tests.titles() returns text language sql as
   $$ select string_agg(title, ',' order by position) from public.sections where project_id = tests.id('p') $$;
-create function tests.section() returns public.sections language sql as
-  $$ select * from public.sections where id = tests.id('p_section') $$;
 create function tests.save(p_base integer, p_text text, p_steps integer default 1) returns jsonb language sql as
   $$ select public.save_section_steps(tests.id('p_section'), p_base, 'client-1', tests.steps(p_steps), tests.doc(p_text)) $$;
 create function tests.set_status(p_status public.section_status, p_version integer) returns void language sql as

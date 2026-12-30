@@ -65,21 +65,54 @@ create trigger ai_suggestion_decisions_no_update_delete before update or delete 
 create trigger ai_suggestion_decisions_no_truncate before truncate on public.ai_suggestion_decisions
   for each statement execute function public.prevent_mutation();
 
--- The document's words without those under one mark, with a placeholder where they were.
+-- The document (as text) with a placeholder where a mark's passage was. Two versions of a document
+-- that differ only in that passage become equal. Defaults of null are ignored.
 create or replace function public.text_around_mark(p_content jsonb, p_mark text, p_id uuid)
-returns text language sql immutable set search_path = ''
+returns text language plpgsql immutable set search_path = ''
 as $$
-  select coalesce(string_agg(l.line, E'\n' order by l.i), '')
-  from (
-    select b.i, regexp_replace((
-      select string_agg(
-        case when child.node -> 'marks' @> jsonb_build_array(jsonb_build_object('type', p_mark, 'attrs', jsonb_build_object('id', p_id)))
-          then E'\x01' else coalesce(child.node ->> 'text', ' ') end, '' order by child.i)
-      from jsonb_array_elements(b.block -> 'content') with ordinality as child (node, i)
-    ), E'\x01+', E'\x01', 'g') as line
-    from jsonb_path_query(p_content, 'strict $.** ? (@.type() == "object" && exists (@.content[*] ? (@.type == "text")))')
-      with ordinality as b (block, i)
-  ) l;
+declare
+  v_mark jsonb := jsonb_build_array(jsonb_build_object('type', p_mark, 'attrs', jsonb_build_object('id', p_id)));
+  v_child jsonb;
+  v_content jsonb[] := '{}';
+  v_inside boolean := false; -- the previous child was part of the passage
+begin
+  if jsonb_typeof(p_content -> 'content') = 'array' then
+    for v_child in select value from jsonb_array_elements(p_content -> 'content') loop
+      if coalesce(v_child -> 'marks' @> v_mark, false) then
+        if not v_inside then v_content := v_content || '"passage"'::jsonb; end if;
+        v_inside := true;
+      else
+        v_content := v_content || public.text_around_mark(v_child, p_mark, p_id)::jsonb;
+        v_inside := false;
+      end if;
+    end loop;
+    p_content := jsonb_set(p_content, '{content}', to_jsonb(v_content));
+  end if;
+  return jsonb_strip_nulls(p_content)::text;
+end;
+$$;
+
+-- Every kind of mark (bold, a link, a comment) on the words that carry one mark.
+create or replace function public.marks_on_passage(p_content jsonb, p_mark text, p_id uuid)
+returns setof jsonb language sql immutable set search_path = ''
+as $$
+  select distinct jsonb_strip_nulls(m.mark)
+  from jsonb_path_query(p_content, 'strict $.** ? (@.type() == "object" && @.type == "text")') as t (node),
+    jsonb_array_elements(t.node -> 'marks') as m (mark)
+  where t.node -> 'marks' @> jsonb_build_array(jsonb_build_object('type', p_mark, 'attrs', jsonb_build_object('id', p_id)));
+$$;
+
+-- True if the steps put in nothing but plain runs of the suggested words. Postgres can't apply
+-- steps, but other browsers will, so the steps mustn't say something the content doesn't.
+create or replace function public.steps_only_insert(p_steps jsonb, p_text text)
+returns boolean language sql immutable set search_path = ''
+as $$
+  select coalesce(bool_and(
+    s ->> 'stepType' in ('addMark', 'removeMark')
+    or (s ->> 'stepType' = 'replace' and not exists (
+      select 1 from jsonb_path_query(s, 'lax $.slice.content[*]') as n (node)
+      where n.node ->> 'type' is distinct from 'text' or position(n.node ->> 'text' in p_text) = 0))), false)
+  from jsonb_array_elements(case when jsonb_typeof(p_steps) = 'array' then p_steps else '[]' end) as s;
 $$;
 
 create or replace function public.request_ai_suggestion(
@@ -136,6 +169,7 @@ set search_path = ''
 as $$
 declare
   v_request public.ai_requests;
+  v_suggested text := public.trim_text(p_suggested);
 begin
   if auth.role() is distinct from 'service_role' then
     raise exception 'only the server can record a suggestion' using errcode = 'insufficient_privilege';
@@ -144,19 +178,24 @@ begin
   if not found then
     raise exception 'suggestion not found' using errcode = 'no_data_found';
   end if;
+  -- Spaces at the ends of the selection stay, or approving would join it to the words beside it.
+  if v_suggested <> '' then
+    v_suggested := substring(v_request.original from '^\s*') || v_suggested || substring(v_request.original from '\s*$');
+  end if;
 
   insert into public.ai_suggestions (id, project_id, section_id, kind, original, suggested, model, prompt_version, requested_by)
   values (v_request.id, v_request.project_id, v_request.section_id, v_request.kind, v_request.original,
-          public.trim_text(p_suggested), p_model, p_prompt_version, v_request.requested_by);
+          v_suggested, p_model, p_prompt_version, v_request.requested_by);
 
   perform public.log_activity(v_request.project_id, 'suggestion.created', 'suggestion', v_request.id::text,
     jsonb_build_object('requested_by', v_request.requested_by, 'kind', v_request.kind, 'original', v_request.original,
-                       'suggested', public.trim_text(p_suggested), 'model', p_model, 'prompt_version', p_prompt_version));
+                       'suggested', v_suggested, 'model', p_model, 'prompt_version', p_prompt_version));
   perform public.broadcast_project(v_request.project_id, 'suggestions',
     jsonb_build_object('suggestion_id', v_request.id, 'section_id', v_request.section_id));
 end;
 $$;
 
+-- append_versioned_steps() is in the next migration, with the version history it writes to.
 -- Approving needs the edit itself (p_base_version, p_client_id, p_steps, p_content); rejecting
 -- doesn't. Returns {"status": "saved" | "conflict" | "text_changed", "version"}. On 'text_changed'
 -- nothing is applied and the suggestion stays open.
@@ -201,10 +240,13 @@ begin
     end if;
     if public.marked_text(p_content, 'suggestion', p_suggestion_id) is distinct from v_suggestion.suggested
        or public.text_around_mark(p_content, 'suggestion', p_suggestion_id)
-          is distinct from public.text_around_mark(v_section.content, 'suggestion', p_suggestion_id) then
+          is distinct from public.text_around_mark(v_section.content, 'suggestion', p_suggestion_id)
+       or exists (select public.marks_on_passage(p_content, 'suggestion', p_suggestion_id)
+                  except select public.marks_on_passage(v_section.content, 'suggestion', p_suggestion_id))
+       or not public.steps_only_insert(p_steps, v_suggestion.suggested) then
       raise exception 'that edit is not the approved suggestion' using errcode = 'check_violation';
     end if;
-    v_version := public.append_section_steps(v_section, p_client_id, p_steps, p_content);
+    v_version := public.append_versioned_steps(v_section, p_client_id, p_steps, p_content);
   end if;
 
   insert into public.ai_suggestion_decisions (suggestion_id, project_id, decision, note, decided_by)
@@ -234,6 +276,7 @@ revoke all on public.ai_requests, public.ai_suggestions, public.ai_suggestion_de
 grant select on public.ai_requests, public.ai_suggestions, public.ai_suggestion_decisions to authenticated;
 
 revoke execute on function public.text_around_mark(jsonb, text, uuid),
+  public.marks_on_passage(jsonb, text, uuid), public.steps_only_insert(jsonb, text),
   public.request_ai_suggestion(uuid, uuid, public.suggestion_kind, text),
   public.record_ai_suggestion(uuid, text, text, text),
   public.decide_ai_suggestion(uuid, public.suggestion_decision, text, integer, text, jsonb, jsonb)
