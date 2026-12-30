@@ -28,16 +28,16 @@ To make sign-in mandatory again, set `REQUIRE_SIGN_IN=1` (or flip the default in
 
 ## Interface
 
-`/` is the public front page and needs no Supabase project. The rest of the app uses the same visual kit, in [`src/components/superui/`](src/components/superui/):
+`/` is the public front page and needs no Supabase project. It draws the 5,000 words of a paper as dots that rearrange into a different research figure for each section. The page itself stays plain: one background, one ink, and four pigments that appear only in data. The kit is in [`src/components/superui/`](src/components/superui/):
 
-- `inks.ts`: eight proofreader's marks and eight ink sets. Each project keeps one of each, chosen from its id. A unit test holds every ink pair to 4.5:1 contrast.
-- `proof-marks.tsx`: `Mark` and the tiled `MarkWall`.
-- `SuperUI.tsx`: the front page.
-- `superui.css`: type, colours, edges and motion. All motion stops under `prefers-reduced-motion` or the "Hold still" switch.
+- `figures.ts`: the eight figures, computed from a seed. Each project gets its own figure and colour order from its id.
+- `dot-field.ts`: the WebGL dots on the front page. Without WebGL2 the page shows still figures instead.
+- `dot-figure.tsx`: still figures. App pages load them from `/figure/<kind>-<seed>-<large|small>.svg`, which is public, holds no user data and is cached for good.
+- `SuperUI.tsx`, `superui.css`: the front page, and the type, colour and layout rules shared with the app screens.
 
-Patterns stay on headers and edges. Forms, tables and body text sit on plain white plates.
+All motion stops under `prefers-reduced-motion` or the "Hold still" switch.
 
-The fonts (Gasoek One, Schibsted Grotesk) are downloaded by `next/font` at build time and served from the app, so the build needs internet access.
+The fonts (STIX Two Text, Schibsted Grotesk) are downloaded by `next/font` at build time and served from the app, so the build needs internet access.
 
 ## Stack
 

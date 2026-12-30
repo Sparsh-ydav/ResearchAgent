@@ -1,176 +1,271 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { Mark, MarkWall, paletteVars, type MarkName } from "./proof-marks";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DotFigure } from "./dot-figure";
+import { createField, type FieldState } from "./dot-field";
+import { FIGURE_COUNT, H, STUDIES, SWARMS, W, figure, network, overlap } from "./figures";
 
 /* ------------------------------------------------------------------ data */
 
-type Section = {
-  name: string;
-  mark: MarkName;
-  means: string;
-  /** What a supervisor asks of this section. */
-  ask: string;
-  /** Specimen sentence: before, struck out, written in, after. */
-  line: [before: string, struck: string, added: string, after: string];
-  note: string;
-};
+const WORDS = 5000;
+const TRAVEL_MS = 1900;
+
+type Label = [x: number, y: number, text: string];
+type Section = { name: string; figure: string; ask: string; caption: string; labels: Label[]; lines?: ReactNode };
+
+const { nodes, links } = network(1);
 
 const SECTIONS: Section[] = [
   {
     name: "Abstract",
-    mark: "pilcrow",
-    means: "New paragraph",
+    figure: "Disc",
     ask: "Can a stranger tell what you found?",
-    line: ["Repeated drought changed the soil community.", "This is very interesting.", "Fungi recovered first.", ""],
-    note: "Say the finding.",
+    caption: "The whole paper at once. Most readers will see nothing else.",
+    labels: [],
   },
   {
     name: "Introduction",
-    mark: "caret",
-    means: "Insert",
+    figure: "Funnel",
     ask: "Why does this need answering now?",
-    line: ["Soils dry and rewet every season,", "", "yet recovery is rarely tracked,", "so we followed one plot."],
-    note: "Show me the gap.",
+    caption: "From what everyone knows down to the one thing nobody has asked.",
+    labels: [
+      [760, 250, "What is known"],
+      [650, 500, "What is missing"],
+      [610, 715, "Your question"],
+    ],
   },
   {
     name: "Literature review",
-    mark: "quote",
-    means: "Add quotation marks",
+    figure: "Citation network",
     ask: "Which of these papers disagree?",
-    line: ["Earlier work calls the community", "resilient", "“resilient”", "and never defines the term."],
-    note: "Their word or yours?",
+    caption: "Each disc is a paper. Each line is one citing another. The colours are camps.",
+    labels: [[520, 395, "Nobody works here yet"]],
+    lines: links.map(([a, b], i) => (
+      <line key={i} x1={nodes[a].x} y1={nodes[a].y} x2={nodes[b].x} y2={nodes[b].y} strokeWidth={1.2} opacity={0.45} />
+    )),
   },
   {
     name: "Methodology",
-    mark: "transpose",
-    means: "Swap the order",
+    figure: "Sampling grid",
     ask: "Could someone repeat this from the page?",
-    line: ["Cores were", "sieved, then collected,", "collected, then sieved,", "before DNA was extracted."],
-    note: "Check your steps.",
+    caption: "Everything you could have measured, with the plots you did measure lifted out.",
+    labels: [],
   },
   {
     name: "Results",
-    mark: "space",
-    means: "Add space",
+    figure: "Swarm plot",
     ask: "What does the figure show, unexplained?",
-    line: ["Respiration fell in every dry cycle", "because microbes died", "(Figure 2)", "and rose on rewetting."],
-    note: "Explain it later.",
+    caption: "Five groups, one dot for each observation. No explanation yet.",
+    labels: ["Control", "1", "2", "3", "4"].map((t, g) => [118 + g * 192, 742, t] as Label),
+    lines: (
+      <>
+        <path d="M14 20V722H986" fill="none" strokeWidth={2} />
+        {SWARMS.map((y, g) => (
+          <path key={g} d={`M${40 + g * 192} ${y}h156`} strokeWidth={3} />
+        ))}
+      </>
+    ),
   },
   {
     name: "Discussion",
-    mark: "dele",
-    means: "Delete",
+    figure: "Contour map",
     ask: "Which claim falls if I push it?",
-    line: ["The pattern", "proves", "suggests", "that fungi buffer the community."],
-    note: "Too strong.",
+    caption: "The argument as terrain. High ground is well supported; the lowlands are guesses.",
+    labels: [
+      [345, 330, "What the data show"],
+      [715, 458, "What you hoped"],
+    ],
   },
   {
     name: "Conclusion",
-    mark: "stet",
-    means: "Let it stand",
+    figure: "Forest plot",
     ask: "What should I still believe tomorrow?",
-    line: ["Recovery is real", "", "but uneven", "on the plot we followed."],
-    note: "Stet. Keep the hedge.",
+    caption: "Eight studies, the line of no effect, and the one estimate you will be asked to defend.",
+    labels: [
+      [560, 742, "No effect"],
+      [740, 606, "Pooled estimate"],
+    ],
+    lines: (
+      <>
+        <path d="M500 12V750" strokeWidth={2} strokeDasharray="7 7" />
+        {STUDIES.map((m, k) => (
+          <path key={k} d={`M${500 + m * 480} ${34 + k * 55}v20`} strokeWidth={2} />
+        ))}
+      </>
+    ),
   },
   {
     name: "References",
-    mark: "query",
-    means: "Query to author",
+    figure: "Bibliography",
     ask: "Have you read it, or only cited it?",
-    line: ["Every article is listed with", "a web link", "a DOI", "that resolves."],
-    note: "Does this open?",
+    caption: "Every claim in the paper, owed to somebody. Colour marks the author.",
+    labels: [],
   },
 ];
 
-const CITATION_STYLES = ["APA", "MLA", "Chicago", "Harvard", "IEEE", "Vancouver"];
-
-const IN_THE_WORKS = [
-  "Live drafting",
-  "Comments in the margin",
-  "AI edits you approve",
-  "Every version kept",
-  "The viva package",
+/** A real, public reference, set by hand in each style the project settings offer. */
+const CITED: [style: string, before: string, year: string, after: string][] = [
+  ["APA", "Turing, A. M. (", "1950", "). Computing machinery and intelligence. *Mind, LIX*(236), 433–460."],
+  ["MLA", "Turing, A. M. “Computing Machinery and Intelligence.” *Mind*, vol. LIX, no. 236, ", "1950", ", pp. 433–60."],
+  ["Chicago", "Turing, A. M. ", "1950", ". “Computing Machinery and Intelligence.” *Mind* LIX (236): 433–60."],
+  ["Harvard", "Turing, A.M. (", "1950", ") ‘Computing machinery and intelligence’, *Mind*, LIX(236), pp. 433–460."],
+  ["IEEE", "A. M. Turing, “Computing machinery and intelligence,” *Mind*, vol. LIX, no. 236, pp. 433–460, ", "1950", "."],
+  ["Vancouver", "Turing AM. Computing machinery and intelligence. Mind. ", "1950", ";LIX(236):433-60."],
 ];
 
-/** Specimen log. The hashes are real SHA-256 prefixes over these rows, chained in order. */
+const italics = (text: string) => text.split("*").map((part, i) => (i % 2 ? <i key={i}>{part}</i> : part));
+
+const RIGHTS: [task: string, professor: string, student: string][] = [
+  ["Open a project", "Yes, and becomes its professor", "By invitation"],
+  ["Set the title, deadline and citation style", "Yes", "No"],
+  ["Invite a student", "Yes, by email", "No"],
+  ["See the project and who is on it", "Yes", "Yes"],
+  ["See another student’s project", "Only if they are on it", "No"],
+  ["Delete a project or its history", "No", "No"],
+];
+
+/** Specimen log. Each hash is the real SHA-256 of the previous hash plus the row. */
 const LOG = [
-  { event: "Project created", detail: "Soil Microbiome Resilience", prev: "00000000", hash: "1de9de25" },
-  { event: "Invite created", detail: "student@example.edu", prev: "1de9de25", hash: "35b470ed" },
-  { event: "Member joined", detail: "Student", prev: "35b470ed", hash: "3624b4e4" },
-  { event: "Project updated", detail: "Deadline 30 Jun", prev: "3624b4e4", hash: "90bf1f55" },
+  { event: "Project created", detail: "Soil Microbiome Resilience", hash: "1de9de2569f2a6f48a7c7e10c91880e681040e51e57491bac9448c722c6616d1" },
+  { event: "Invite created", detail: "student@example.edu", hash: "35b470ed2201ec1165913c627348d46727a0710030b8832f08ecee341516ba80" },
+  { event: "Member joined", detail: "Student", hash: "3624b4e49b967bb9fe58f22a0a29685b6fb8758aeedafde0a51a2c653c4651b9" },
+  { event: "Project updated", detail: "Deadline 30 Jun", hash: "90bf1f552124be2500b66dec893b2eb186c9b168e6fe1bfaa1888039324635ed" },
 ];
-const TAMPERED = { row: 1, detail: "someone-else@example.edu", hash: "14c37286" };
+const FORGED = { row: 1, detail: "someone-else@example.edu", hash: "14c37286963b3b7eb8f79921ac66086e5cd8a5c18817a3ea8ff835f6c32e13b4" };
 
-/* ----------------------------------------------------------------- parts */
+const IN_THE_WORKS = ["live drafting", "comments in the margin", "AI edits a professor must approve", "version history", "the viva package"];
 
-function Action({ href, children, className = "" }: { href: string; children: ReactNode; className?: string }) {
+/* ---------------------------------------------------------------- figure */
+
+/** The living figure. Everything it draws is decoration for the text beside it, so it is hidden from readers. */
+function LiveFigure({ open, still }: { open: number; still: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const field = useRef<ReturnType<typeof createField>>(null);
+  const state = useRef<FieldState>({ t: 1, time: 0, probe: [0, 0, 0] });
+  const shown = useRef(FIGURE_COUNT - 1); // opens as a bibliography, then flies into the first figure
+  const quiet = useRef(still);
+  const wake = useRef<() => void>(() => {});
+  const [flat, setFlat] = useState(false);
+
+  useEffect(() => {
+    const cv = canvas.current!;
+    field.current = createField(cv, frame.current!, WORDS, shown.current);
+    if (!field.current) {
+      setFlat(true);
+      return;
+    }
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    let raf = 0;
+    let last = 0;
+    let visible = true;
+    let target = 0;
+    const loop = (now: number) => {
+      const s = state.current;
+      const dt = Math.min(now - (last || now), 50);
+      last = now;
+      const calm = reduce.matches || quiet.current;
+      s.t = reduce.matches ? 1 : Math.min(1, s.t + dt / TRAVEL_MS);
+      if (!calm) s.time += dt / 1000;
+      s.probe[2] += ((calm ? 0 : target) - s.probe[2]) * 0.14;
+      field.current!.paint(s);
+      raf = visible && (!calm || s.t < 1 || s.probe[2] > 0.01) ? requestAnimationFrame(loop) : 0;
+    };
+    wake.current = () => {
+      if (!raf) {
+        last = 0;
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    const stage = cv.parentElement!;
+    const move = (e: PointerEvent) => {
+      const box = cv.getBoundingClientRect();
+      state.current.probe[0] = e.clientX - box.left;
+      state.current.probe[1] = e.clientY - box.top;
+      target = e.pointerType === "mouse" ? 1 : 0;
+    };
+    const leave = () => (target = 0);
+    stage.addEventListener("pointermove", move);
+    stage.addEventListener("pointerleave", leave);
+    const resize = new ResizeObserver(() => wake.current());
+    resize.observe(cv);
+    const seen = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) wake.current();
+    });
+    seen.observe(cv);
+    return () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      wake.current = () => {};
+      stage.removeEventListener("pointermove", move);
+      stage.removeEventListener("pointerleave", leave);
+      resize.disconnect();
+      seen.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (shown.current !== open) {
+      field.current?.go(shown.current, open);
+      state.current.t = 0;
+      shown.current = open;
+    }
+    quiet.current = still;
+    wake.current();
+  }, [open, still]);
+
+  const section = SECTIONS[open];
   return (
-    <a
-      href={href}
-      className={`inline-flex min-h-14 items-center justify-center bg-ink px-7 text-lg font-bold text-stock hover:bg-stock hover:text-ink ${className}`}
-    >
-      {children}
+    <>
+      <canvas ref={canvas} className="pointer-events-none absolute inset-0 z-10 size-full" aria-hidden="true" />
+      <div ref={frame} className="fig-box" aria-hidden="true">
+        {flat && <DotFigure dots={figure(open, 1600)} className="absolute inset-0 size-full" />}
+        <div key={open} className="fig-notes">
+          {section.lines && (
+            <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full stroke-ink">
+              {section.lines}
+            </svg>
+          )}
+          {section.labels.map(([x, y, text]) => (
+            <span key={text} className={`fig-label ${y > 590 ? "max-lg:hidden" : ""}`} style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }}>
+              {text}
+            </span>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** A hash drawn as 64 dots, one per hex digit, sized by its value. Different hash, different pattern. */
+function Seal({ hash, className }: { hash: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 640 44" className={className} aria-hidden="true">
+      {[...hash].map((digit, i) => (
+        <circle key={i} cx={(i % 32) * 20 + 10} cy={i < 32 ? 11 : 33} r={1.2 + parseInt(digit, 16) * 0.53} fill="currentColor" />
+      ))}
+    </svg>
+  );
+}
+
+function Start({ href, className = "" }: { href: string; className?: string }) {
+  return (
+    <a href={href} className={`btn-primary min-h-14 px-7 text-xl ${className}`}>
+      Start a project
     </a>
   );
 }
 
-function Ribbon({ items, mark, className = "", back = false }: { items: string[]; mark: MarkName; className?: string; back?: boolean }) {
-  const run = [...items, ...items, ...items, ...items];
-  return (
-    <div aria-hidden="true" className={`overflow-hidden whitespace-nowrap ${className}`}>
-      <div className={`flex w-max ${back ? "su-run-back" : "su-run"}`}>
-        {run.map((t, i) => (
-          <span key={i} className="su-giant flex items-center text-[max(20px,calc(var(--u)*2))]">
-            <span className="px-5 py-3">{t}</span>
-            <Mark name={mark} className="size-7" width={18} />
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ManuscriptPage({ section, index }: { section: Section; index: number }) {
-  const [before, struck, added, after] = section.line;
-  return (
-    <figure className="su-stack relative mx-auto w-[84vw] max-w-[560px] rotate-[-3deg] lg:mb-[calc(var(--u)*-9.5)] lg:w-[calc(var(--u)*39)] lg:max-w-none">
-      <div className="su-ear bg-stock flex flex-col px-6 pb-[25vw] pt-6 text-ink sm:pb-40 lg:min-h-[calc(var(--u)*35)] lg:px-[calc(var(--u)*2.6)] lg:pb-[calc(var(--u)*10)] lg:pt-[calc(var(--u)*2.2)]">
-        <figcaption className="pr-10 text-sm font-bold">Specimen page {index + 1} of 8</figcaption>
-        <h2 className="su-giant mt-auto pt-[17vw] text-[clamp(32px,calc(var(--u)*3.3),58px)] sm:pt-44 lg:pt-0">{section.name}</h2>
-        <p className="mt-4 text-[18px] leading-[1.7] lg:text-[clamp(17px,calc(var(--u)*1.5),26px)]">
-          {before}{" "}
-          {struck && (
-            <>
-              <del className="decoration-ground decoration-[4px]">{struck}</del>{" "}
-            </>
-          )}
-          <ins className="bg-a px-1.5 py-0.5 font-bold no-underline">{added}</ins> {after}
-        </p>
-        <p className="mt-4 self-start bg-ink px-3 py-1.5 text-base font-bold text-stock">{section.note}</p>
-      </div>
-      {/* The supervisor's mark breaks out of the page and crosses the headline. */}
-      <div
-        key={section.mark}
-        className="su-pen pointer-events-none absolute right-[-4%] top-[-5%] w-[38%] lg:right-[-10%] lg:top-[-6%] lg:w-[33%]"
-        aria-hidden="true"
-      >
-        <div className="su-sway">
-          <div className="su-outlined text-a">
-            <Mark name={section.mark} />
-          </div>
-        </div>
-      </div>
-    </figure>
-  );
-}
+const THUMBS = SECTIONS.map((_, kind) => figure(kind, 640));
+const SHARED = overlap(1500);
 
 /* ------------------------------------------------------------------ page */
 
 export default function SuperUI({
   startHref = "/projects/new",
   projectsHref = "/projects",
-  initialSection = 0,
+  initialSection = 2,
 }: {
   startHref?: string;
   projectsHref?: string;
@@ -178,335 +273,186 @@ export default function SuperUI({
 }) {
   const [open, setOpen] = useState(initialSection);
   const [still, setStill] = useState(false);
-  const [tampered, setTampered] = useState(false);
+  const [forged, setForged] = useState(false);
   const section = SECTIONS[open];
 
   return (
-    <div className="su relative overflow-x-clip" style={paletteVars(section.mark)} data-still={still} data-section={section.mark}>
-      {/* ============================================================ hero */}
-      <header className="relative isolate overflow-hidden pb-4">
-        <div className="absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-          <div className="su-drift absolute left-0 top-0 h-[calc(100%+300px)] w-[calc(100%+300px)]">
-            <MarkWall name={section.mark} cell={150} variant="tone" />
-          </div>
-        </div>
-
-        <div className="relative z-40 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 lg:px-[calc(var(--u)*2)]">
-          <a href="#top" className="su-giant flex min-h-11 items-center text-lg sm:text-2xl">
-            ResearchMate
+    <div className="site overflow-x-clip">
+      <header className="masthead">
+        <a href="#main" className="flex min-h-11 items-center font-display text-2xl font-bold tracking-[-0.02em]">
+          ResearchMate
+        </a>
+        <nav aria-label="Main" className="flex items-center gap-x-6">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 max-sm:hidden">
+            <input type="checkbox" className="size-5 accent-ink" checked={still} onChange={(e) => setStill(e.target.checked)} />
+            Hold still
+          </label>
+          <a href={projectsHref} className="btn-secondary">
+            Your projects
           </a>
-          <nav aria-label="Main" className="flex items-center gap-2 text-base font-bold lg:gap-3">
-            <HoldStill still={still} onChange={setStill} className="max-lg:hidden" />
-            <a href={projectsHref} className="flex min-h-11 items-center bg-stock px-4 text-ink hover:bg-ink hover:text-stock">
-              Your projects
-            </a>
-          </nav>
-        </div>
-
-        <h1 id="top" className="sr-only">
-          Marked up. Stands up.
-        </h1>
-
-        <div className="relative isolate">
-          <div aria-hidden="true" className="su-giant pointer-events-none relative z-0 text-center text-[21vw] lg:whitespace-nowrap lg:text-[calc(var(--u)*15)]">
-            Marked <span className="max-lg:block max-lg:text-[30vw]">up</span>
-          </div>
-
-          <div className="absolute inset-x-[-4%] top-[56%] z-10 rotate-[-3deg] lg:top-[45%]">
-            <Ribbon items={SECTIONS.map((s) => s.name)} mark={section.mark} className="bg-ink text-a" />
-          </div>
-
-          <div className="relative z-20 mt-[-5vw] grid gap-6 lg:mt-[calc(var(--u)*-2.6)] lg:grid-cols-[calc(var(--u)*25)_1fr_calc(var(--u)*25)] lg:items-start lg:px-[calc(var(--u)*2)]">
-            <div className="order-2 mx-4 hidden bg-stock p-6 text-ink lg:order-1 lg:mx-0 lg:mt-[calc(var(--u)*3.6)] lg:block">
-              <Pitch startHref={startHref} />
-            </div>
-            <div className="order-1 lg:order-2">
-              <ManuscriptPage section={section} index={open} />
-            </div>
-            <div className="order-3 mx-4 hidden bg-a p-6 text-ink lg:mx-0 lg:mt-[calc(var(--u)*3.6)] lg:block">
-              <MarkMeaning section={section} />
-            </div>
-          </div>
-
-          <div
-            aria-hidden="true"
-            className="su-giant su-front pointer-events-none relative z-30 mt-[-20vw] text-center text-[20.6vw] lg:mt-[calc(var(--u)*1.8)] lg:whitespace-nowrap lg:text-[calc(var(--u)*15.4)]"
-          >
-            Stands <span className="max-lg:block max-lg:text-[30vw]">up</span>
-          </div>
-        </div>
-
-        <div className="mt-5 grid sm:grid-cols-2 lg:hidden">
-          <div className="bg-stock p-5 text-ink">
-            <Pitch startHref={startHref} />
-          </div>
-          <div className="bg-a p-5 text-ink">
-            <MarkMeaning section={section} />
-          </div>
-        </div>
-
-        <fieldset className="mt-8 lg:mt-[calc(var(--u)*3.4)]">
-          <legend className="mb-6 ml-4 bg-ink px-4 py-2 text-lg font-bold text-stock lg:ml-[calc(var(--u)*2)]">
-            Open a section of the paper
-          </legend>
-          <HoldStill still={still} onChange={setStill} className="mb-8 ml-4 w-fit lg:hidden" />
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
-            {SECTIONS.map((s, i) => (
-              <label key={s.name} className="su-tab relative cursor-pointer" style={paletteVars(s.mark)}>
-                <input
-                  type="radio"
-                  name="section"
-                  value={s.name}
-                  checked={i === open}
-                  onChange={() => setOpen(i)}
-                  className="absolute inset-0 z-10 cursor-pointer opacity-0"
-                />
-                <span className="block bg-ground">
-                  <span className="block h-24 overflow-hidden lg:h-[calc(var(--u)*9)]">
-                    <MarkWall name={s.mark} cell={48} />
-                  </span>
-                  <span
-                    className={`flex min-h-14 items-center px-3 text-base font-bold leading-tight ${
-                      i === open ? "bg-ink text-stock" : "bg-stock text-ink"
-                    }`}
-                  >
-                    {s.name}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        </nav>
       </header>
 
       <main id="main">
-        {/* ========================================================= spines */}
-        <section aria-labelledby="spines-heading" className="relative">
-          <div className="relative isolate overflow-hidden bg-ink px-4 py-10 text-stock lg:px-[calc(var(--u)*2)] lg:pb-14 lg:pt-[calc(var(--u)*4)]">
-            <h2 id="spines-heading" className="su-giant text-[14vw] lg:whitespace-nowrap lg:text-[calc(var(--u)*13.7)]">
-              <span className="relative z-0 block">Eight hard</span>
-              <span className="relative z-20 block text-a">questions</span>
-            </h2>
-            <div key={section.mark} className="su-pen absolute right-[4vw] top-[14vw] z-10 w-[30vw] text-ground lg:right-[calc(var(--u)*1)] lg:top-[calc(var(--u)*11.6)] lg:w-[calc(var(--u)*21)]" aria-hidden="true">
-              <Mark name={section.mark} width={18} className="rotate-[4deg]" />
-            </div>
-            <p className="relative z-20 mt-8 max-w-[46ch] text-lg lg:mt-12 lg:text-xl">
-              Every section has a job, and a supervisor who will ask about it. Pull one out to repaint the page in its inks.
+        {/* ------------------------------------------------ the figure */}
+        <section className="stage" aria-labelledby="headline">
+          <h1 id="headline" className="sr-only">
+            Defend every word.
+          </h1>
+          <p className="giant giant-back" aria-hidden="true">
+            Defend <span className="max-lg:block">every</span>
+          </p>
+          <LiveFigure open={open} still={still} />
+          <p className="giant giant-front" aria-hidden="true">
+            word.
+          </p>
+
+          <div className="stage-note">
+            <p className="text-base font-bold">
+              Figure {open + 1}. {section.name}
+            </p>
+            <p className="mt-2 font-display text-[clamp(28px,calc(var(--u)*2.5),44px)] leading-[1.04] tracking-[-0.02em]" aria-live="polite">
+              {section.ask}
+            </p>
+            <Start href={startHref} className="mt-5" />
+            <p className="mt-5 text-base leading-normal">
+              {section.caption} Each of the {WORDS.toLocaleString("en")} dots is one word of a paper.
             </p>
           </div>
-          <ol>
+        </section>
+
+        <fieldset className="plates">
+          <legend className="mb-4 text-lg font-bold">Open a section and its words rearrange</legend>
+          <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-4 xl:grid-cols-8">
             {SECTIONS.map((s, i) => (
-              <Spine key={s.name} section={s} index={i} open={i === open} onOpen={() => setOpen(i)} />
-            ))}
-          </ol>
-        </section>
-
-        {/* ===================================================== two people */}
-        <section aria-labelledby="pair-heading" className="relative isolate overflow-hidden">
-          <h2 id="pair-heading" className="sr-only">
-            Two people, one paper
-          </h2>
-          <div className="grid lg:grid-cols-2">
-            <Side
-              word="Professor"
-              tone="a"
-              items={[
-                "Opens the project and names it.",
-                "Sets the deadline and the citation style.",
-                "Invites the student by email.",
-                "Is the only one who can change the settings.",
-              ]}
-            />
-            <Side
-              word="Student"
-              tone="b"
-              items={[
-                "Joins from a personal invite link.",
-                "Sees the same project, deadline and people.",
-                "Never sees another student’s project.",
-                "Can’t change settings or delete anything.",
-              ]}
-            />
-          </div>
-          <div className="pointer-events-none relative z-10 mx-auto -mt-10 mb-12 w-[86vw] max-w-[620px] rotate-[-3deg] lg:absolute lg:left-1/2 lg:top-[calc(var(--u)*10.4)] lg:m-0 lg:w-[calc(var(--u)*25)] lg:-translate-x-1/2">
-            <div className="su-stack [--stack-ink:var(--c-ink)]">
-              <div className="su-ear bg-stock p-6 text-ink [--ear-ink:var(--c-ground)]">
-                <Mark name="caret" className="size-16 text-ground" />
-                <p className="su-giant mt-3 text-[34px] lg:text-[calc(var(--u)*3)]">One link. One student. Seven days.</p>
-                <p className="mt-4 text-base">The invite works once, only for the address it was sent to, then it’s spent.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <Ribbon items={CITATION_STYLES} mark="quote" back className="bg-ground text-ink" />
-        <p className="sr-only">Citation styles: {CITATION_STYLES.join(", ")}.</p>
-
-        {/* ========================================================= record */}
-        <section aria-labelledby="record-heading" className="relative isolate overflow-hidden bg-ink py-14 text-stock lg:py-20">
-          <h2 id="record-heading" className="su-giant text-center text-[18vw] text-ground lg:whitespace-nowrap lg:text-[calc(var(--u)*10.6)]">
-            On the record
-          </h2>
-          <div className="relative z-10 mx-4 mt-1 grid gap-8 lg:mx-[calc(var(--u)*8)] lg:-mt-[calc(var(--u)*1.6)] lg:grid-cols-[1.7fr_1fr]">
-            <div className="su-stack [--stack-ink:var(--c-b)]">
-              <div className="su-ear bg-stock p-5 text-ink lg:p-8">
-                <h3 className="pr-8 text-xl font-bold">Specimen activity log</h3>
-                <ol className="mt-4">
-                  {LOG.map((row, i) => {
-                    const bad = tampered && i === TAMPERED.row;
-                    return (
-                      <li key={row.hash} className={`grid gap-x-4 px-3 py-3 sm:grid-cols-[1fr_auto] ${bad ? "bg-a" : i % 2 ? "bg-stock" : "bg-ink/8"}`}>
-                        <span>
-                          <strong>{row.event}</strong>
-                          <span className="block break-words">{bad ? TAMPERED.detail : row.detail}</span>
-                        </span>
-                        <span className="tabular-nums sm:text-right">
-                          <span className="block">follows {row.prev}</span>
-                          <span className="block font-bold">seal {row.hash}</span>
-                        </span>
-                        {bad && (
-                          <span className="mt-2 font-bold sm:col-span-2">
-                            Broken: this row now hashes to {TAMPERED.hash}, not {row.hash}.
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-                <p className="mt-4 text-lg font-bold" role="status">
-                  {tampered ? "Check failed at entry 2. The edit shows." : "All 4 entries check out."}
-                </p>
-              </div>
-            </div>
-            <div className="self-center">
-              <p className="text-xl leading-relaxed">
-                Creating a project, sending an invite, joining and changing a setting are each written down once and sealed to the
-                entry before. Change one afterwards and the seal no longer fits.
-              </p>
-              <label className="mt-6 inline-flex min-h-14 cursor-pointer items-center gap-3 bg-a px-5 text-lg font-bold text-ink">
-                <input type="checkbox" className="size-6 accent-[var(--c-ink)]" checked={tampered} onChange={(e) => setTampered(e.target.checked)} />
-                Tamper with entry 2
+              <label key={s.name} className="plate">
+                <input type="radio" name="section" value={s.name} checked={i === open} onChange={() => setOpen(i)} className="plate-radio" />
+                <DotFigure dots={THUMBS[i]} className="w-full" />
+                <span className="plate-name">{s.name}</span>
+                <span className="block text-base">{s.figure}</span>
               </label>
-            </div>
+            ))}
+          </div>
+          <label className="mt-8 flex min-h-11 w-fit cursor-pointer items-center gap-2 sm:hidden">
+            <input type="checkbox" className="size-5 accent-ink" checked={still} onChange={(e) => setStill(e.target.checked)} />
+            Hold still
+          </label>
+        </fieldset>
+
+        {/* ---------------------------------------------------- table 1 */}
+        <section className="pair" aria-labelledby="pair-heading">
+          <DotFigure dots={SHARED} className="pair-discs" />
+          <h2 id="pair-heading" className="giant pair-title">
+            Two people, <span className="block">one paper</span>
+          </h2>
+          <div className="pair-table">
+            <table>
+              <caption>
+                <strong>Table 1.</strong> Who can do what on a project. Roles belong to the project, so you can be a professor on
+                one and a student on another.
+              </caption>
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="col">Professor</th>
+                  <th scope="col">Student</th>
+                </tr>
+              </thead>
+              <tbody>
+                {RIGHTS.map(([task, professor, student]) => (
+                  <tr key={task}>
+                    <th scope="row">{task}</th>
+                    <td data-role="Professor">{professor}</td>
+                    <td data-role="Student">{student}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
 
-        {/* ========================================================= finale */}
-        <section aria-labelledby="start-heading" className="relative isolate overflow-hidden">
-          <div className="absolute inset-0 -z-10">
-            <MarkWall name={section.mark} cell={110} />
-          </div>
-          <div className="pt-10 lg:pt-16">
-            <h2 id="start-heading" className="su-giant su-front relative z-0 text-center text-[24vw] lg:whitespace-nowrap lg:text-[calc(var(--u)*17)]">
-              Page <span className="max-lg:block">one</span>
-            </h2>
-            <div className="relative z-10 mx-auto mt-[1vw] w-[88vw] max-w-[1080px] pb-16 lg:-mt-[calc(var(--u)*2.8)]">
-              <div className="su-ear grid gap-x-12 bg-stock p-6 text-ink lg:grid-cols-[1.2fr_1fr] lg:p-10">
-                <div>
-                <p className="max-w-[34ch] pr-6 text-2xl font-bold leading-snug">
-                  Name the project, set a deadline, and send your student the link.
-                </p>
-                <Action href={startHref} className="mt-6 w-full sm:w-auto">
-                  Start a project
-                </Action>
-                </div>
-                <div>
-                <h3 className="mt-9 text-lg font-bold lg:mt-0">Still being written</h3>
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {IN_THE_WORKS.map((t) => (
-                    <li key={t} className="bg-ink/8 px-3 py-2 text-base">
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-                </div>
+        {/* -------------------------------------------------- citations */}
+        <section className="cited" aria-labelledby="cited-heading">
+          <h2 id="cited-heading" className="giant text-[13.5vw] lg:text-[calc(var(--u)*13.6)]">
+            Watch the <span className="cited-year">year</span>
+          </h2>
+          <p className="mt-8 max-w-[52ch] text-xl lg:mt-12">
+            One paper, six citation styles, and the date never sits still. Pick a style once, when you open the project.
+          </p>
+          <dl className="mt-10">
+            {CITED.map(([style, before, year, after]) => (
+              <div key={style} className="cited-row">
+                <dt className="font-bold">{style}</dt>
+                <dd className="font-display text-[clamp(21px,calc(var(--u)*2),36px)] leading-[1.22] tracking-[-0.01em]">
+                  {italics(before)}
+                  <span className="cited-year">{year}</span>
+                  {italics(after)}
+                </dd>
               </div>
-            </div>
+            ))}
+          </dl>
+        </section>
+
+        {/* ----------------------------------------------------- record */}
+        <section className="record" aria-labelledby="record-heading">
+          <h2 id="record-heading" className="giant text-[14vw] lg:text-[calc(var(--u)*9.4)]">
+            Nothing quietly <span className="lg:block">changes</span>
+          </h2>
+          <div className="record-note">
+            <p className="text-xl leading-normal">
+              Creating a project, inviting, joining and changing a setting are each logged once, with a fingerprint made from the
+              entry and the one before it. Edit an entry later and its fingerprint no longer matches.
+            </p>
+            <label className="mt-6 inline-flex min-h-14 cursor-pointer items-center gap-3 bg-ground px-5 text-lg font-bold text-ink">
+              <input type="checkbox" className="size-6 accent-ink" checked={forged} onChange={(e) => setForged(e.target.checked)} />
+              Forge entry 2
+            </label>
+          </div>
+          <ol className="record-log" aria-label="Specimen activity log">
+            {LOG.map((row, i) => {
+              const bad = forged && i === FORGED.row;
+              return (
+                <li key={row.hash} className="record-row">
+                  <span>
+                    <strong className="block text-xl">{row.event}</strong>
+                    <span className="[overflow-wrap:anywhere]">{bad ? FORGED.detail : row.detail}</span>
+                  </span>
+                  <span className="min-w-0">
+                    <Seal hash={row.hash} className="w-full text-ground" />
+                    {bad && <Seal hash={FORGED.hash} className="seal-forged mt-2 w-full text-[#ff6a55]" />}
+                  </span>
+                  <span className="tabular-nums">
+                    <span className="block">{row.hash.slice(0, 8)}</span>
+                    {bad && <span className="mt-6 block font-bold text-[#ff6a55]">{FORGED.hash.slice(0, 8)}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="record-verdict font-display" role="status">
+            {forged ? "Entry 2 does not match its fingerprint." : "All four entries match."}
+          </p>
+        </section>
+
+        {/* ---------------------------------------------------- figure 9 */}
+        <section className="last" aria-labelledby="last-heading">
+          <svg viewBox="0 0 1400 620" className="last-axes" aria-hidden="true" preserveAspectRatio="none">
+            <path d="M1 0V619H1400" fill="none" stroke="currentColor" strokeWidth={4} vectorEffect="non-scaling-stroke" />
+            {Array.from({ length: 13 }, (_, i) => (
+              <path key={i} d={`M${(i + 1) * 100} 619v-12M1 ${619 - (i + 1) * 100}h9`} stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            ))}
+          </svg>
+          <span className="last-dot" aria-hidden="true" />
+          <h2 id="last-heading" className="giant text-[19vw] lg:text-[calc(var(--u)*14)]">
+            Figure 9. <span className="block">Yours.</span>
+          </h2>
+          <div className="last-note">
+            <p className="font-display text-3xl leading-tight">Name the project, set a deadline, send your student the link.</p>
+            <Start href={startHref} className="mt-6" />
+            <p className="mt-6 text-base leading-normal">Still in draft: {IN_THE_WORKS.join(", ")}.</p>
           </div>
         </section>
       </main>
-    </div>
-  );
-}
-
-function HoldStill({ still, onChange, className }: { still: boolean; onChange: (v: boolean) => void; className: string }) {
-  return (
-    <label className={`flex min-h-11 cursor-pointer items-center gap-2 bg-stock px-3 text-base font-bold text-ink ${className}`}>
-      <input type="checkbox" className="size-5 accent-[var(--c-ink)]" checked={still} onChange={(e) => onChange(e.target.checked)} />
-      Hold still
-    </label>
-  );
-}
-
-function Pitch({ startHref }: { startHref: string }) {
-  return (
-    <div className="flex h-full flex-col gap-4">
-      <p className="text-xl font-bold leading-snug max-lg:order-2">One research paper, one student, one supervisor with a pen.</p>
-      <p className="text-base leading-relaxed max-lg:order-3">
-        ResearchMate puts a professor and a student on the same project and keeps a record of what happened.
-      </p>
-      <Action href={startHref} className="w-full">
-        Start a project
-      </Action>
-    </div>
-  );
-}
-
-function MarkMeaning({ section }: { section: Section }) {
-  return (
-    <div className="flex items-start gap-4 lg:block">
-      <Mark name={section.mark} className="size-16 shrink-0 lg:size-20" />
-      <div>
-        <p className="text-base font-bold lg:mt-3">{section.means}</p>
-        <p className="su-giant mt-2 text-[26px] leading-none lg:text-[clamp(24px,calc(var(--u)*2.2),38px)]">{section.ask}</p>
-      </div>
-    </div>
-  );
-}
-
-/** Eight bound theses on their sides. Shorter titles are set larger, so each spine is a different thickness. */
-function Spine({ section, index, open, onOpen }: { section: Section; index: number; open: boolean; onOpen: () => void }) {
-  const fit = Math.min(8.6, 61 / (section.name.length * 0.79));
-  const fitSmall = Math.min(17, 90 / (section.name.length * 0.79));
-  return (
-    <li style={paletteVars(section.mark)}>
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-pressed={open}
-        className="su-spine relative grid w-full cursor-pointer overflow-hidden bg-ground text-left text-ink lg:grid-cols-[calc(var(--u)*66)_1fr]"
-      >
-        <span className="flex flex-col justify-center gap-2 px-4 py-5 lg:px-[calc(var(--u)*2)]">
-          <span
-            className="su-giant block text-[calc(var(--u)*var(--fit-s))] lg:text-[calc(var(--u)*var(--fit))]"
-            style={{ "--fit": fit, "--fit-s": fitSmall } as CSSProperties}
-          >
-            {section.name}
-          </span>
-          <span className="flex items-baseline gap-x-4 text-lg font-bold leading-snug">
-            <span className="tabular-nums">{index + 1}</span>
-            <span>{section.ask}</span>
-            {open && <span className="ml-auto shrink-0 bg-ink px-2 py-0.5 text-base text-stock">Open</span>}
-          </span>
-        </span>
-        <span className="su-spine-art block h-20 overflow-hidden lg:h-full lg:w-[calc(100%+24px)]">
-          <MarkWall name={section.mark} cell={64} />
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function Side({ word, tone, items }: { word: string; tone: "a" | "b"; items: string[] }) {
-  const right = tone === "b";
-  return (
-    <div className={`relative px-4 pb-16 pt-10 text-ink lg:min-h-[calc(var(--u)*38)] lg:px-[calc(var(--u)*2)] lg:pt-14 ${right ? "bg-b lg:text-right" : "bg-a"}`}>
-      <h3 className="su-giant text-[13.4vw] lg:text-[calc(var(--u)*7)]">{word}</h3>
-      <ul className={`mt-6 space-y-3 text-lg font-bold leading-snug lg:mt-10 lg:w-[calc(var(--u)*31)] lg:pr-4 lg:text-xl ${right ? "lg:ml-auto lg:pl-4 lg:pr-0" : ""}`}>
-        {items.map((t) => (
-          <li key={t}>{t}</li>
-        ))}
-      </ul>
     </div>
   );
 }

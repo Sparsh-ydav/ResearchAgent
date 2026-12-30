@@ -34,7 +34,7 @@ export function LoginForm({ next }: { next?: string }) {
       <div id="login-error">
         <FormStatus error={state.error} />
       </div>
-      <button type="submit" className="btn-primary w-full" disabled={pending}>
+      <button type="submit" className="btn-primary" disabled={pending}>
         {pending ? "Sending…" : "Email me a sign-in link"}
       </button>
     </form>

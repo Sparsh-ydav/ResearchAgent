@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LoginForm } from "./login-form";
-import { WallPage } from "@/components/wall-page";
+import { Sheet } from "@/components/sheet";
 import { getUser } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { safeNextPath } from "@/lib/redirect";
@@ -19,13 +19,13 @@ export default async function LoginPage({
   if (user && !user.is_anonymous) redirect(safeNextPath(next, publicEnv.siteUrl()));
 
   return (
-    <WallPage mark="caret" title="Sign in" intro="We’ll email you a one-time link. No password needed.">
+    <Sheet figure={0} title="Sign in" intro="We’ll email you a one-time link. No password needed.">
         {error === "link" && (
-          <p role="alert" className="mb-6 bg-red-50 px-3 py-2 text-base font-bold text-red-900">
+          <p role="alert" className="mb-6 font-bold text-red-800">
             That sign-in link is invalid or has expired. Request a new one below.
           </p>
         )}
         <LoginForm next={next} />
-    </WallPage>
+    </Sheet>
   );
 }
