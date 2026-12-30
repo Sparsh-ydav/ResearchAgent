@@ -11,6 +11,12 @@ export type SectionStatus = "not_started" | "drafting" | "ready_for_review" | "a
 export type SourceKind = "pdf" | "doi" | "url";
 export type SourceStatus = "pending" | "approved" | "questioned";
 
+export type SuggestionKind = "clarity" | "grammar" | "tighten";
+export type SuggestionDecision = "approved" | "rejected";
+export type VersionReason = "manual" | "status" | "suggestion" | "autosave" | "restore";
+/** One line of section_versions.diff. Removed lines are numbered in the old text, added ones in the new. */
+export type DiffLine = { op: "removed" | "added"; line: number; text: string };
+
 export type Database = {
   public: {
     Tables: {
@@ -150,6 +156,110 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      comment_threads: {
+        Row: {
+          id: string;
+          project_id: string;
+          section_id: string;
+          quoted_text: string;
+          created_by: string;
+          created_at: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      comments: {
+        Row: {
+          id: string;
+          thread_id: string;
+          project_id: string;
+          author_id: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      comment_reads: {
+        Row: {
+          thread_id: string;
+          user_id: string;
+          read_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      ai_requests: {
+        Row: {
+          id: string;
+          project_id: string;
+          section_id: string;
+          kind: SuggestionKind;
+          original: string;
+          requested_by: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      ai_suggestions: {
+        Row: {
+          id: string;
+          project_id: string;
+          section_id: string;
+          kind: SuggestionKind;
+          original: string;
+          suggested: string;
+          model: string;
+          prompt_version: string;
+          requested_by: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      ai_suggestion_decisions: {
+        Row: {
+          suggestion_id: string;
+          project_id: string;
+          decision: SuggestionDecision;
+          note: string;
+          decided_by: string;
+          decided_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      section_versions: {
+        Row: {
+          id: string;
+          project_id: string;
+          section_id: string;
+          number: number;
+          reason: VersionReason;
+          restored_from: string | null;
+          title: string;
+          status: SectionStatus;
+          content: Json;
+          step_version: number;
+          steps_hash: string;
+          word_count: number;
+          diff: DiffLine[];
+          author_id: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -204,11 +314,60 @@ export type Database = {
         Returns: string;
       };
       review_source: { Args: { p_source_id: string; p_status: SourceStatus; p_note: string }; Returns: undefined };
+      open_comment_thread: {
+        Args: {
+          p_thread_id: string;
+          p_section_id: string;
+          p_base_version: number;
+          p_client_id: string;
+          p_steps: Json;
+          p_content: Json;
+          p_body: string;
+        };
+        Returns: { status: "saved" | "conflict"; version: number };
+      };
+      reply_to_thread: { Args: { p_thread_id: string; p_body: string }; Returns: string };
+      set_thread_resolved: { Args: { p_thread_id: string; p_resolved: boolean }; Returns: undefined };
+      mark_thread_read: { Args: { p_thread_id: string }; Returns: undefined };
+      unread_comments: {
+        Args: Record<string, never>;
+        Returns: { project_id: string; section_id: string; thread_id: string; unread: number }[];
+      };
+      request_ai_suggestion: {
+        Args: { p_request_id: string; p_section_id: string; p_kind: SuggestionKind; p_original: string };
+        Returns: undefined;
+      };
+      /** Needs the secret key: the server only. */
+      record_ai_suggestion: {
+        Args: { p_request_id: string; p_suggested: string; p_model: string; p_prompt_version: string };
+        Returns: undefined;
+      };
+      decide_ai_suggestion: {
+        Args: {
+          p_suggestion_id: string;
+          p_decision: SuggestionDecision;
+          p_note: string;
+          p_base_version?: number;
+          p_client_id?: string;
+          p_steps?: Json;
+          p_content?: Json;
+        };
+        Returns: { status: "saved" | "conflict" | "text_changed"; version: number };
+      };
+      save_section_version: { Args: { p_section_id: string; p_version: number }; Returns: string };
+      restore_section_version: {
+        Args: { p_version_id: string; p_base_version: number; p_client_id: string; p_steps: Json; p_content: Json };
+        Returns: { status: "saved" | "conflict"; version: number };
+      };
+      generate_viva_package: { Args: { p_project_id: string }; Returns: Json };
     };
     Enums: { member_role: MemberRole; citation_style: CitationStyleEnum;
       section_status: SectionStatus;
       source_kind: SourceKind;
       source_status: SourceStatus;
+      suggestion_kind: SuggestionKind;
+      suggestion_decision: SuggestionDecision;
+      version_reason: VersionReason;
     };
     CompositeTypes: { [_ in never]: never };
   };
