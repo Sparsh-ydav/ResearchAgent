@@ -145,15 +145,13 @@ declare
   v_last public.section_versions;
   v_first timestamptz;
 begin
-  -- Comments aren't edits, and leave last_edited_at alone.
-  if current_setting('app.version_follows', true) = 'yes' or new.last_edited_at is not distinct from old.last_edited_at then
-    return null;
-  end if;
+  if current_setting('app.version_follows', true) = 'yes' then return null; end if;
   select * into v_last from public.section_versions where section_id = new.id order by number desc limit 1;
   select created_at into v_first from public.section_steps
   where section_id = new.id and version > coalesce(v_last.step_version, 0)
   order by version limit 1;
-  if v_first <= now() - interval '15 minutes' and public.without_anchors(new.content) is distinct from public.without_anchors(v_last.content) then
+  if v_first <= now() - interval '15 minutes' and public.without_anchors(new.content) is distinct from public.without_anchors(v_last.content)
+     and public.without_anchors(new.content) <> public.without_anchors(old.content) then -- a comment isn't an edit
     perform public.add_section_version(new.id, 'autosave');
   end if;
   return null;
