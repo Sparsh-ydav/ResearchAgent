@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { formatDate } from "@/lib/format";
+import { ProjectUnread, UnreadProjects } from "@/components/unread";
+import { countUnread } from "@/lib/comments";
 import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
 
@@ -13,11 +15,14 @@ export default async function ProjectsPage() {
   const { supabase, user } = await getUser();
   if (!user) redirect("/login");
 
-  const { data: memberships, error } = await supabase
-    .from("project_members")
-    .select("role, projects(id, title, deadline, citation_style)")
-    .eq("user_id", user.id)
-    .order("joined_at", { ascending: false });
+  const [{ data: memberships, error }, { data: unread }] = await Promise.all([
+    supabase
+      .from("project_members")
+      .select("role, projects(id, title, deadline, citation_style)")
+      .eq("user_id", user.id)
+      .order("joined_at", { ascending: false }),
+    supabase.rpc("unread_comments"),
+  ]);
 
   return (
     <div className="sheet grow">
@@ -45,28 +50,32 @@ export default async function ProjectsPage() {
       )}
 
       {memberships && memberships.length > 0 && (
-        <ul className="mt-12" aria-label="Projects">
-          {memberships.map(
-            ({ role, projects: p }) =>
-              p && (
-                <li key={p.id} className="toc-row">
-                  <FigureImage {...figureForId(p.id)} size="small" />
-                  <h2 className="min-w-0 font-display text-[clamp(25px,calc(var(--u)*2.9),52px)] font-bold leading-[1.02] tracking-[-0.035em] [overflow-wrap:anywhere]">
-                    <Link href={`/projects/${p.id}`} className="hover:text-blue">
-                      {p.title}
-                    </Link>
-                  </h2>
-                  <p className="text-base leading-normal">
-                    <strong className="capitalize">{role}</strong>
-                    <br />
-                    {p.deadline ? `Due ${formatDate(p.deadline)}` : "No deadline"}
-                    <br />
-                    {CITATION_STYLE_LABELS[p.citation_style]}
-                  </p>
-                </li>
-              ),
-          )}
-        </ul>
+        <UnreadProjects projectIds={memberships.flatMap(({ projects: p }) => p?.id ?? [])} initial={countUnread(unread ?? [], "project_id")}>
+          <ul className="mt-12" aria-label="Projects">
+            {memberships.map(
+              ({ role, projects: p }) =>
+                p && (
+                  <li key={p.id} className="toc-row">
+                    <FigureImage {...figureForId(p.id)} size="small" />
+                    <h2 className="min-w-0 font-display text-[clamp(25px,calc(var(--u)*2.9),52px)] font-bold leading-[1.02] tracking-[-0.035em] [overflow-wrap:anywhere]">
+                      <Link href={`/projects/${p.id}`} className="hover:text-blue">
+                        {p.title}
+                      </Link>
+                    </h2>
+                    <p className="text-base leading-normal">
+                      <strong className="capitalize">{role}</strong>
+                      <br />
+                      {p.deadline ? `Due ${formatDate(p.deadline)}` : "No deadline"}
+                      <br />
+                      {CITATION_STYLE_LABELS[p.citation_style]}
+                      <br />
+                      <ProjectUnread projectId={p.id} />
+                    </p>
+                  </li>
+                ),
+            )}
+          </ul>
+        </UnreadProjects>
       )}
     </div>
   );

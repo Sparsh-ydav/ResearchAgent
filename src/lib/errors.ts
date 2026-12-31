@@ -1,4 +1,5 @@
 // Messages raised deliberately by our SQL functions are safe to show; anything else is not.
+// Written exactly as in supabase/migrations; tests/unit/errors.test.ts checks that none is missing.
 const KNOWN = [
   "only a professor on this project can invite",
   "invalid email address",
@@ -9,11 +10,54 @@ const KNOWN = [
   "this invite was sent to a different email address",
   "you are already a member of this project",
   "not authenticated",
+  "not a member of this project",
+  "project not found",
+  "section not found",
+  "a section title must be 1 to 120 characters",
+  "a project can have at most 50 sections",
+  "only a student on this project can edit the paper",
+  "that edit is not valid or is too large",
+  "that status can't be set by hand",
+  "only a professor can approve a section",
+  "only a professor can reopen an approved section",
+  "this section has changed since you opened it",
+  "this section has no text yet",
+  "that DOI is not valid",
+  "only a PDF source has a file",
+  "a source title must be 1 to 500 characters",
+  "the uploaded file was not found",
+  "source not found",
+  "only a professor on this project can review sources",
+  "choose approved or questioned",
+  "add a note so the student knows what to fix",
+  "a comment must be 1 to 5,000 characters",
+  "select some text to comment on",
+  "select a shorter passage to comment on",
+  "comment not found",
+  "reopen this thread to reply",
+  "only a student on this project can ask for suggestions",
+  "sign in with your email to ask for suggestions",
+  "select between 1 and 4,000 characters",
+  "that text has changed, select it again",
+  "you have reached 20 suggestions this hour, try again later",
+  "only the server can record a suggestion",
+  "suggestion not found",
+  "only a professor can decide on a suggestion",
+  "choose approve or reject",
+  "this suggestion has already been decided",
+  "that edit is not the approved suggestion",
+  "only a student on this project can save a version",
+  "nothing has changed since the last version",
+  "version not found",
+  "only a student on this project can restore a version",
+  "that edit is not the version you chose",
+  "the section already reads like that version",
+  "only a professor can generate the viva package",
 ];
 
 export function friendlyDbError(err: { message?: string } | null | undefined, fallback = "Something went wrong. Please try again."): string {
   const msg = err?.message?.trim() ?? "";
-  const hit = KNOWN.find((k) => msg.toLowerCase().includes(k));
+  const hit = KNOWN.find((k) => msg.toLowerCase().includes(k.toLowerCase()));
   if (!hit) return fallback;
   return hit.charAt(0).toUpperCase() + hit.slice(1) + ".";
 }

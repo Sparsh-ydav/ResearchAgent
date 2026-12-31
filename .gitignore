@@ -30,14 +30,8 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-<<<<<<< HEAD
-# local env files
-.env*.local
-.env
-=======
 # env files (can opt-in for committing if needed)
 .env*
->>>>>>> e31c566 (Scaffold Next.js 15 app with Tailwind, Supabase, Vitest and Playwright)
 
 # vercel
 .vercel
@@ -46,13 +40,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-<<<<<<< HEAD
 # cache
 .cache
 .eslintcache
 .turbo
 .swc
-=======
 !.env.example
 
 # playwright
@@ -63,4 +55,3 @@ next-env.d.ts
 # supabase
 supabase/.temp/
 supabase/.branches/
->>>>>>> e31c566 (Scaffold Next.js 15 app with Tailwind, Supabase, Vitest and Playwright)
