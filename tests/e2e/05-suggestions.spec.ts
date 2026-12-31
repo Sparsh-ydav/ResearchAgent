@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createProjectWithStudent } from "./helpers";
+import { LINE_START, SELECT_TO_LINE_END, createProjectWithStudent } from "./helpers";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -10,8 +10,8 @@ const highlight = (page: Page) => page.locator(".ProseMirror .note-suggestion");
 /** Selects one paragraph and asks for a suggestion. */
 async function ask(page: Page, paragraph: number, kind: string) {
   await text(page).locator("p").nth(paragraph).click();
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Shift+End");
+  await page.keyboard.press(LINE_START);
+  await page.keyboard.press(SELECT_TO_LINE_END);
   await page.getByRole("button", { name: "Improve", exact: true }).click();
   await page.getByRole("button", { name: kind }).click();
 }
@@ -62,7 +62,7 @@ test("the student asks for two suggestions, and only the approved one enters the
 
   // Undo is for the student's own typing, not for the professor's decision.
   await text(student).focus();
-  await student.keyboard.press("Control+z");
+  await student.keyboard.press("ControlOrMeta+z");
   await expect(text(student)).toContainText("We did the sampling");
 });
 
@@ -80,7 +80,7 @@ test("a changed original is a conflict, and a failed request leaves no trace", a
   await ask(student, 1, "Tighten");
   await expect(items(prof).getByRole("button", { name: "Approve" })).toBeVisible();
   await text(student).locator("p").nth(1).click();
-  await student.keyboard.press("Home");
+  await student.keyboard.press(LINE_START);
   for (let i = 0; i < 5; i++) await student.keyboard.press("ArrowRight");
   await student.keyboard.type("often ");
   await expect(items(prof)).toContainText("Conflict:");
@@ -91,7 +91,7 @@ test("a changed original is a conflict, and a failed request leaves no trace", a
 
   // Text from two paragraphs can't be sent.
   await text(student).focus();
-  await student.keyboard.press("Control+a");
+  await student.keyboard.press("ControlOrMeta+a");
   await student.getByRole("button", { name: "Improve", exact: true }).click();
   await expect(student.getByText("Select text within one paragraph.")).toBeVisible();
 });

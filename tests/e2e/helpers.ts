@@ -59,3 +59,10 @@ export async function createProjectWithStudent(browser: Browser, title = `Projec
 
   return { prof, student, profEmail, studentEmail, title, projectPath, projectId: projectPath.split("/").pop()! };
 }
+
+/** Keys that move the cursor. On a Mac, Home and End scroll the page instead. */
+const mac = process.platform === "darwin";
+export const TEXT_START = mac ? "Meta+ArrowUp" : "Control+Home";
+export const LINE_START = mac ? "Meta+ArrowLeft" : "Home";
+export const LINE_END = mac ? "Meta+ArrowRight" : "End";
+export const SELECT_TO_LINE_END = mac ? "Shift+Meta+ArrowRight" : "Shift+End";

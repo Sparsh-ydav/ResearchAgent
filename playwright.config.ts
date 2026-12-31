@@ -27,7 +27,12 @@ export default defineConfig({
     {
       name: "chromium",
       // Locally, drive the installed Google Chrome (no browser download). CI uses Playwright's Chromium.
-      use: { ...devices["Desktop Chrome"], channel: process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI ? undefined : "chrome") },
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI ? undefined : "chrome"),
+        // Headless Chrome draws the figures on the processor, which takes a whole core. Macs can use their graphics chip.
+        launchOptions: process.platform === "darwin" ? { args: ["--use-angle=metal", "--ignore-gpu-blocklist"] } : {},
+      },
     },
   ],
   webServer: [

@@ -75,7 +75,7 @@ test("the student writes, the professor reads along but can't type, and each see
   await student.keyboard.type("Why soil matters");
   await student.keyboard.press("Enter");
   await student.keyboard.type("Drought changes ");
-  await student.keyboard.press("Control+b");
+  await student.keyboard.press("ControlOrMeta+b");
   await student.keyboard.type("everything");
   await expect(text(prof).getByRole("heading", { name: "Why soil matters" })).toBeVisible({ timeout: 3000 });
   await expect(text(prof).locator("strong")).toHaveText("everything", { timeout: 3000 });
@@ -88,9 +88,9 @@ test("the student writes, the professor reads along but can't type, and each see
   await text(prof).click();
   await prof.keyboard.type("intruder");
   await prof.keyboard.press("Enter");
-  await prof.keyboard.press("Control+a");
+  await prof.keyboard.press("ControlOrMeta+a");
   await prof.keyboard.press("Backspace");
-  await prof.keyboard.press("Control+b");
+  await prof.keyboard.press("ControlOrMeta+b");
   await expect(text(prof)).toHaveText("Why soil mattersDrought changes everything");
 
   await student.reload();

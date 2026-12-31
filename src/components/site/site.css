@@ -151,15 +151,16 @@
   .tool-word { width: auto; padding-inline: 12px; font-size: 17px; font-weight: 700; white-space: nowrap; }
   .tool[aria-disabled="true"] { opacity: 0.35; color: inherit; cursor: default; }
 
-  .section-row { display: grid; grid-template-columns: 36px minmax(0, 1.1fr) minmax(0, 2fr) 88px; gap: 4px 20px; align-items: center; padding-block: 14px; border-top: 2px solid; }
+  .section-row { display: grid; grid-template-columns: 36px minmax(0, 1.1fr) minmax(0, 2fr) 72px 88px; gap: 4px 20px; align-items: center; padding-block: 14px; border-top: 2px solid; }
   .section-number { font-size: 17px; font-variant-numeric: tabular-nums; }
   .section-name { font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere; }
   .section-name a { display: flex; align-items: center; min-height: 44px; }
   .section-facts { display: grid; grid-template-columns: 200px 110px minmax(0, 1fr); gap: 2px 20px; align-items: baseline; font-size: 17px; overflow-wrap: anywhere; }
   .section-words { font-variant-numeric: tabular-nums; }
   .section-viewers { grid-column: 1 / -1; font-weight: 700; }
-  .section-moves { display: flex; }
-  .section-tools { grid-column: 2 / -1; }
+  .section-moves { grid-column: 5; grid-row: 1; display: flex; }
+  .section-tools { grid-column: 4; grid-row: 1; }
+  .section-tools[data-open] { grid-column: 2 / -1; grid-row: 2; }
 
   .workspace-title { font-size: clamp(44px, calc(var(--u) * 6), 104px); line-height: 0.9; overflow-wrap: anywhere; }
   .workspace-title[data-long="1"] { font-size: clamp(36px, calc(var(--u) * 4.2), 72px); line-height: 0.98; letter-spacing: -0.04em; }
@@ -235,7 +236,8 @@
     .section-number { display: none; }
     .section-facts { grid-column: 1; grid-template-columns: minmax(0, 1fr); font-size: 16px; }
     .section-moves { grid-column: 2; grid-row: 1; }
-    .section-tools { grid-column: 1 / -1; }
+    .section-tools { grid-column: 2; grid-row: 2; align-self: start; }
+    .section-tools[data-open] { grid-column: 1 / -1; grid-row: 3; }
     .workspace { grid-template-columns: minmax(0, 1fr); }
     .workspace-side { position: static; max-height: none; overflow: visible; margin: 0; padding: 32px 0 0; }
     .workspace .manuscript.ProseMirror { min-height: 30vh; padding-bottom: 32px; }

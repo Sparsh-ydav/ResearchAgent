@@ -19,6 +19,8 @@ Paper search, plagiarism checking and journal matching are out of scope.
 
 Sign-in is optional for now. A visitor without a session gets a temporary guest account tied to that browser and lands straight on Projects. Guests are real users, so roles and row-level security still apply. Email sign-in at `/login` also works, and is needed to accept an invite because invites are bound to an email address. The switch is in [`src/lib/auth-mode.ts`](src/lib/auth-mode.ts).
 
+A guest who signs in with a new email address keeps their projects. A signed-in person whose session ends is asked to sign in again and is never turned into a guest. Guests can create 5 projects and can't store PDF files.
+
 ## Interface
 
 `/` is the public front page and needs no Supabase project. It draws the 5,000 words of a paper as dots that rearrange into a different research figure for each section. The page itself stays plain: one background, one ink, and four pigments that appear only in data. The kit is in [`src/components/site/`](src/components/site/):
@@ -108,6 +110,12 @@ Comments never create a version. Both roles can read every version and compare i
 Only the student can restore. That adds an edit which replaces the whole section, so nothing is removed from the record. It has two side effects: comments and suggestions made since that version lose their place in the text, and words someone is typing at that moment are offered back to them as lost words.
 
 Names of viewers come from the project's members. A member could still announce another member's id, so presence is a convenience and not evidence.
+
+### Corrections
+
+Mistakes can be corrected, and each correction is a new entry in the record: cancel an invite, rename a section, remove one nobody has written in, correct or withdraw a source, change your name. A corrected source needs a new review, and a withdrawn one is left out of the reference list.
+
+The viva package also rebuilds every section and saved version from its recorded edits and says on its first page whether they match.
 
 ## Stack
 

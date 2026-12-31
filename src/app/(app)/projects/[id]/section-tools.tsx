@@ -34,10 +34,10 @@ export function SectionTools({ section, removable, onChanged }: Props) {
   }
 
   return (
-    <div ref={box} className="section-tools">
+    <div ref={box} className="section-tools" data-open={open || undefined}>
       {!open ? (
         <button type="button" className="btn-secondary text-base" aria-label={`${removable ? "Rename or remove" : "Rename"} ${section.title}`} onClick={() => toggle(true)}>
-          {removable ? "Rename or remove" : "Rename"}
+          Rename
         </button>
       ) : (
         <form

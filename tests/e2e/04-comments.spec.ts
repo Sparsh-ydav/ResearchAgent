@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createProjectWithStudent } from "./helpers";
+import { TEXT_START, createProjectWithStudent } from "./helpers";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -7,10 +7,10 @@ const text = (page: Page) => page.locator(".ProseMirror");
 const threads = (page: Page) => page.getByRole("list", { name: "Comment threads" }).locator("> li");
 const highlight = (page: Page) => page.locator(".ProseMirror .note-comment");
 
-/** Selects words with the keyboard: Control+Home, then arrows. */
+/** Selects words with the keyboard: to the start of the text, then arrows. */
 async function selectWords(page: Page, before: string, words: string) {
   await text(page).focus();
-  await page.keyboard.press("Control+Home");
+  await page.keyboard.press(TEXT_START);
   for (let i = 0; i < before.length; i++) await page.keyboard.press("ArrowRight");
   for (let i = 0; i < words.length; i++) await page.keyboard.press("Shift+ArrowRight");
 }
@@ -87,7 +87,7 @@ test("comments don't disturb typing, undo leaves them alone, and they outlive th
   }
 
   // Undoing everything the student typed after the comment doesn't undo the comment.
-  await student.keyboard.press("Control+z");
+  await student.keyboard.press("ControlOrMeta+z");
   await expect(highlight(student)).toHaveText("sampled");
 
   // From the thread to the words.
@@ -96,7 +96,7 @@ test("comments don't disturb typing, undo leaves them alone, and they outlive th
   await expect(text(student)).toBeFocused();
   await expect(student.getByRole("button", { name: "Open comment" })).toBeVisible();
 
-  await student.keyboard.press("Control+a");
+  await student.keyboard.press("ControlOrMeta+a");
   await student.keyboard.press("Delete");
   await expect(text(prof)).toHaveText("");
   await expect(prof.getByText("These words are no longer in the text.")).toBeVisible();

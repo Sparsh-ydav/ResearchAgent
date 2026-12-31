@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createProjectWithStudent } from "./helpers";
+import { LINE_END, createProjectWithStudent } from "./helpers";
 
 const text = (page: Page) => page.locator(".ProseMirror");
 const versions = (page: Page) => page.getByTestId("versions").locator("> li");
@@ -24,7 +24,7 @@ test("the student saves versions, compares them, and restores one while the prof
   await expect(prof.getByRole("button", { name: "Save version" })).toHaveCount(0);
 
   await text(student).locator("p").first().click();
-  await student.keyboard.press("End");
+  await student.keyboard.press(LINE_END);
   await student.keyboard.press("Backspace");
   await student.keyboard.type(" for a year.");
   await save.click();
