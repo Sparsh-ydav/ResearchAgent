@@ -4,7 +4,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { STATUS_LABELS, wordLabel } from "@/lib/sections";
 import { SOURCE_STATUS_LABELS, safeHref } from "@/lib/sources";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
-import { chainDetail, chainHeadline } from "./names";
+import { chainDetail, chainHeadline, textHeadline } from "./names";
 import { readPaper, type Block } from "./paper";
 import { KIND_LABELS, changes, lookups, sentence, versionReason, type Lookups } from "./text";
 import { ASIDE, BLUE, BODY, INK, MAIN, MAIN_WIDTH, OCHRE, PAGE, RED, SMALL, TEAL, Typesetter, WIDTH, type Line, type Run, type Text } from "./typeset";
@@ -56,9 +56,10 @@ function heading({ t }: Context, title: string, { id, number, under, size = 17 }
 // ---- the paper
 
 const statusCounts = (data: VivaData) => {
-  const left = data.sources.filter((s) => s.status !== "approved");
+  const left = data.sources.filter((s) => s.status !== "approved" || s.withdrawn_at);
   const parts = (["questioned", "pending"] as const)
-    .map((status) => ({ n: left.filter((s) => s.status === status).length, label: status === "pending" ? "waiting for review" : "questioned" }))
+    .map((status) => ({ n: left.filter((s) => s.status === status && !s.withdrawn_at).length, label: status === "pending" ? "waiting for review" : "questioned" }))
+    .concat({ n: left.filter((s) => s.withdrawn_at).length, label: "withdrawn" })
     .filter(({ n }) => n)
     .map(({ n, label }) => `${n} ${label}`);
   return { left: left.length, detail: parts.join(", ") };
@@ -80,7 +81,7 @@ export function referenceNote(data: VivaData): string {
 
 function references({ t, data }: Context) {
   const style = data.project.citation_style;
-  const list = formatReferences(data.sources.filter((s) => s.status === "approved"), style);
+  const list = formatReferences(data.sources.filter((s) => s.status === "approved" && !s.withdrawn_at), style);
   const numbered = isNumbered(style);
   if (!list.length) t.text({ text: "No approved sources.", italic: true }, { size: PAPER_SIZE });
   for (const { label, segments } of list) {
@@ -179,12 +180,22 @@ function cover({ t, data, names }: Context) {
   }
 
   t.space(16);
-  t.need(170);
+  t.need(230);
   t.rule(4);
   t.space(12);
   t.entry("Record", [{ text: "", dot: chain.problems.length ? RED : TEAL }, { text: ` ${chainHeadline(chain)}`, bold: true }], { size: 18, leading: 23 });
   t.space(3);
   t.text(chainDetail(chain), { size: 11, leading: 16 });
+  const wrong = data.text_problems ?? [];
+  t.space(8);
+  t.entry("Text", [{ text: "", dot: wrong.length ? RED : TEAL }, { text: ` ${textHeadline(wrong)}`, bold: true }], { size: 18, leading: 23 });
+  t.space(3);
+  t.text(
+    wrong.length
+      ? `Rebuilding these from the edits gives something else, so they were not written in the editor: ${wrong.slice(0, 12).join("; ")}${wrong.length > 12 ? `; and ${wrong.length - 12} more, listed in data/chain.json` : ""}.`
+      : "Every section and every saved version was rebuilt from its edits, one by one, and compared.",
+    { size: 11, leading: 16 },
+  );
   if (chain.problems.length) t.text([{ text: "See which entries", goTo: "timeline" }, " at the start of the timeline."], { size: 11, leading: 16 });
   t.space(12);
   // One unbroken line, so it can be copied and compared.
@@ -254,6 +265,7 @@ function sources(context: Context) {
     if (s.link) source.push("\n", { text: s.link, link: safeHref(s.link) ?? undefined });
     source.push(`\n${kind}, added by ${names.person(s.uploaded_by)} on ${formatDate(s.created_at)}`);
     const review: Text = [{ text: "", dot: SOURCE_DOTS[s.status] }, { text: ` ${SOURCE_STATUS_LABELS[s.status]}`, bold: true }];
+    if (s.withdrawn_at) review.push(`\nWithdrawn by ${names.person(s.withdrawn_by)}, ${formatDate(s.withdrawn_at)}`);
     if (s.reviewed_at) review.push(`\n${names.person(s.reviewed_by)}, ${formatDate(s.reviewed_at)}`);
     if (s.review_note) review.push(`\n${s.review_note}`);
     if (i) {
@@ -477,11 +489,13 @@ function timeline(context: Context) {
 
 // ---- the two documents
 
+const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
+
 const authorsOf = (data: VivaData, names: Lookups) =>
   data.people.filter((p) => p.role === "student").map((p) => names.person(p.id)).join(", ");
 
 /** The whole package as one PDF. */
-export function vivaPdf(data: VivaData): Promise<Buffer> {
+export async function vivaPdf(data: VivaData): Promise<Buffer> {
   const names = lookups(data);
   const generated = formatDateTime(data.generated_at);
   const title = `Viva package: ${data.project.title}`;
@@ -506,12 +520,12 @@ export function vivaPdf(data: VivaData): Promise<Buffer> {
     .map(({ status, n }) => `${n} ${STATUS_LABELS[status].toLowerCase()}`);
   const words = data.sections.reduce((sum, s) => sum + s.word_count, 0);
   const outline = part(context, "The paper", "paper", `As it stood when this package was generated: ${wordLabel(words)}. ${[`${approved} of ${count(data.sections.length, "section")} approved`, ...states].join(", ")}.`);
-  paper(context, outline);
-  sources(context);
-  versions(context);
-  aiLog(context);
-  comments(context);
-  timeline(context);
+  // A long thesis takes seconds. Between parts, let the server answer everyone else.
+  for (const draw of [() => paper(context, outline), sources, versions, aiLog, comments, timeline]) {
+    await breathe();
+    draw(context);
+  }
+  await breathe();
   return t.finish({ title: data.project.title, foot: `Viva package, generated ${generated}` });
 }
 

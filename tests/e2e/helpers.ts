@@ -27,6 +27,7 @@ export async function signIn(page: Page, email: string, next = "/projects") {
 
   const url = `/auth/confirm?token_hash=${data.properties.hashed_token}&type=email&next=${encodeURIComponent(next)}`;
   await page.goto(url);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Account" })).toContainText(email);
 }
 

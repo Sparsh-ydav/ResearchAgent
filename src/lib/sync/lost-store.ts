@@ -1,7 +1,10 @@
 import { isObject, sameJson } from "./json";
 
-/** Words that were deleted by someone else before they could be saved. */
-export type Lost = { id: string; text: string; at: number };
+/**
+ * Words that would otherwise have gone without a word: typed here and never saved, or (`theirs`)
+ * someone else's, inside a passage that was deleted here.
+ */
+export type Lost = { id: string; text: string; at: number; theirs?: true };
 
 const PREFIX = "researchmate:lost:";
 const listeners = new Set<() => void>();
@@ -14,7 +17,7 @@ function read(key: string): Lost | null {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
     if (!isObject(value) || typeof value.text !== "string") return null;
-    return { id: key, text: value.text, at: Number(value.at) || 0 };
+    return { id: key, text: value.text, at: Number(value.at) || 0, ...(value.theirs === true && { theirs: true }) };
   } catch {
     return null;
   }
@@ -37,11 +40,11 @@ export function lostStore(userId: string, sectionId: string) {
   let last: Lost[] = [];
 
   return {
-    add(text: string) {
+    add(text: string, theirs = false) {
       if (!text.trim()) return;
-      const entry = { id: prefix + crypto.randomUUID(), text, at: Date.now() };
+      const entry: Lost = { id: prefix + crypto.randomUUID(), text, at: Date.now(), ...(theirs && { theirs }) };
       try {
-        localStorage.setItem(entry.id, JSON.stringify({ text, at: entry.at }));
+        localStorage.setItem(entry.id, JSON.stringify({ text, at: entry.at, ...(theirs && { theirs }) }));
       } catch {
         unstored.set(entry.id, entry);
       }

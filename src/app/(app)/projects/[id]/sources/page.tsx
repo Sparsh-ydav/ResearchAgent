@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getUser } from "@/lib/supabase/server";
+import { getUser, rows } from "@/lib/supabase/server";
 import type { SourceStatus } from "@/lib/database.types";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { SOURCE_STATUS_LABELS, safeHref } from "@/lib/sources";
 import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
 import { AddSourceForm } from "./add-source-form";
 import { LiveSources } from "./live-sources";
+import { CorrectSource } from "./correct-source";
 import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Sources" };
@@ -34,13 +35,14 @@ export default async function SourcesPage({ params }: { params: Promise<{ id: st
   if (!user) redirect("/login");
 
   // RLS returns nothing for non-members, so they get the same 404 as a missing project.
-  const { data: project } = await supabase.from("projects").select("id, title").eq("id", id).maybeSingle();
+  const project = rows(await supabase.from("projects").select("id, title").eq("id", id).maybeSingle());
   if (!project) notFound();
 
-  const [{ data: members }, { data: sources }] = await Promise.all([
+  const [memberRows, sourceRows] = await Promise.all([
     supabase.from("project_members").select("role, user_id, users(display_name, email)").eq("project_id", project.id),
     supabase.from("sources").select("*").eq("project_id", project.id).order("created_at", { ascending: false }),
   ]);
+  const [members, sources] = [rows(memberRows), rows(sourceRows)];
 
   const isProfessor = members?.find((m) => m.user_id === user.id)?.role === "professor";
   const nameOf = (userId: string | null) => {
@@ -67,7 +69,7 @@ export default async function SourcesPage({ params }: { params: Promise<{ id: st
                     <Dot status={status} />
                     {SOURCE_STATUS_LABELS[status]}
                   </dt>
-                  <dd className="font-display text-3xl font-bold tracking-[-0.03em]">{sources.filter((s) => s.status === status).length}</dd>
+                  <dd className="font-display text-3xl font-bold tracking-[-0.03em]">{sources.filter((s) => s.status === status && !s.withdrawn_at).length}</dd>
                 </div>
               ))}
             </dl>
@@ -120,19 +122,20 @@ export default async function SourcesPage({ params }: { params: Promise<{ id: st
                         )}
                       </p>
                       <p className="text-base">
-                        Added by {nameOf(s.uploaded_by)} on <time dateTime={s.created_at}>{formatDate(s.created_at)}</time>
+                        Added by {nameOf(s.uploaded_by)} on <time dateTime={s.created_at}>{formatDateTime(s.created_at)}</time>
                       </p>
                       <p className="mt-3 flex flex-wrap items-center gap-x-2.5">
-                        <Dot status={s.status} />
-                        <strong>{SOURCE_STATUS_LABELS[s.status]}</strong>
-                        {s.reviewed_at && (
+                        {!s.withdrawn_at && <Dot status={s.status} />}
+                        <strong>{s.withdrawn_at ? `Withdrawn by ${nameOf(s.withdrawn_by)}. Not in the reference list.` : SOURCE_STATUS_LABELS[s.status]}</strong>
+                        {s.reviewed_at && !s.withdrawn_at && (
                           <span className="text-base">
                             by {nameOf(s.reviewed_by)} on <time dateTime={s.reviewed_at}>{formatDate(s.reviewed_at)}</time>
                           </span>
                         )}
                       </p>
                       {s.review_note && <p className="mt-1 max-w-[60ch] whitespace-pre-line">{s.review_note}</p>}
-                      {isProfessor && <ReviewForm projectId={project.id} sourceId={s.id} title={s.title} status={s.status} note={s.review_note} />}
+                      <CorrectSource projectId={project.id} source={s} />
+                      {isProfessor && !s.withdrawn_at && <ReviewForm projectId={project.id} sourceId={s.id} title={s.title} status={s.status} note={s.review_note} />}
                     </li>
                   );
                 })}
@@ -144,7 +147,7 @@ export default async function SourcesPage({ params }: { params: Promise<{ id: st
             <h2 id="add-heading" tabIndex={-1} className="part-title scroll-mt-6">
               Add a source
             </h2>
-            <AddSourceForm projectId={project.id} />
+            <AddSourceForm projectId={project.id} canUpload={!user.is_anonymous} />
           </section>
         </div>
       </div>

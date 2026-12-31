@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
 import { updateProject, type ProjectFormState } from "../actions";
 import { ProjectFields } from "@/components/project-fields";
 import { FormStatus } from "@/components/form-status";
+import { useKeptForm } from "@/components/use-kept-form";
 import type { CitationStyleEnum } from "@/lib/database.types";
 
 type Props = {
@@ -12,17 +12,13 @@ type Props = {
 };
 
 export function SettingsForm({ projectId, defaults }: Props) {
-  const [state, action, pending] = useActionState<ProjectFormState, FormData>(
-    updateProject.bind(null, projectId),
-    {},
-  );
+  const { state, pending, formProps, buttonProps } = useKeptForm<ProjectFormState>(updateProject.bind(null, projectId), {});
   return (
-    <form action={action} className="space-y-5" noValidate aria-labelledby="settings-heading">
+    <form {...formProps} className="space-y-5" aria-labelledby="settings-heading">
+      <input type="hidden" name="deadline_was" value={defaults.deadline ?? ""} />
       <ProjectFields defaults={defaults} errors={state.errors} />
       <FormStatus error={state.error} success={state.saved ? "Settings saved." : undefined} />
-      <button type="submit" className="btn-primary" disabled={pending}>
-        {pending ? "Saving…" : "Save settings"}
-      </button>
+      <button {...buttonProps}>{pending ? "Saving…" : "Save settings"}</button>
     </form>
   );
 }

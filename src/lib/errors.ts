@@ -53,6 +53,12 @@ const KNOWN = [
   "that edit is not the version you chose",
   "the section already reads like that version",
   "only a professor can generate the viva package",
+  "you have reached today's limit, carry on tomorrow",
+  "you have reached the most projects one account can create",
+  "you have sent the most invites allowed in a day",
+  "put this source back before changing it",
+  "only a section that has never been written in can be removed",
+  "a name must be 1 to 120 characters",
 ];
 
 export function friendlyDbError(err: { message?: string } | null | undefined, fallback = "Something went wrong. Please try again."): string {

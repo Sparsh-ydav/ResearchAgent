@@ -2,6 +2,7 @@ import { Fragment, Slice, type Node } from "@tiptap/pm/model";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, SuggestionKind } from "@/lib/database.types";
+import { everyRow } from "@/lib/comments";
 import { diffWords } from "@/lib/diff";
 import { anchoredPassages, type Passage, type Range } from "@/lib/sync/marks";
 
@@ -22,8 +23,10 @@ const IDS = 100; // ids in one address
 
 /** A section's suggestions with their outcomes, oldest first. Null if they can't be loaded. */
 export async function loadSuggestions(supabase: SupabaseClient<Database>, sectionId: string): Promise<Suggestion[] | null> {
-  const { data, error } = await supabase.from("ai_suggestions").select("*").eq("section_id", sectionId).order("created_at");
-  if (error) return null;
+  const data = await everyRow((from, to) =>
+    supabase.from("ai_suggestions").select("*").eq("section_id", sectionId).order("created_at").order("id").range(from, to),
+  );
+  if (!data) return null;
   const decisions = new Map<string, Decision>();
   for (let i = 0; i < data.length; i += IDS) {
     const ids = data.slice(i, i + IDS).map((s) => s.id);

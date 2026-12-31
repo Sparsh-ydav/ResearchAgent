@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FormStatus } from "@/components/form-status";
 import { formatDateTime } from "@/lib/format";
-import { CHAIN_JSON, PACKAGE_PDF, chainDetail, chainHeadline, downloadName } from "@/lib/viva/names";
+import { CHAIN_JSON, PACKAGE_PDF, chainDetail, chainHeadline, downloadName, textHeadline } from "@/lib/viva/names";
 import type { ChainResult } from "@/lib/viva/types";
 
 type Package = { chain: ChainResult; name: string; pdf: string; zip: string; pdfSize: number; zipSize: number };
@@ -96,6 +96,11 @@ export function GeneratePackage({ projectId, title }: { projectId: string; title
             <strong>{chainHeadline(chain)}</strong>
           </p>
           <p className="mt-1 max-w-[56ch]">{chainDetail(chain)}</p>
+          <p className="mt-3 flex items-center gap-2.5">
+            <span aria-hidden="true" className={`inline-block size-3.5 shrink-0 rounded-full ${chain.text_problems.length ? "bg-red" : "bg-teal"}`} />
+            <strong>{textHeadline(chain.text_problems)}</strong>
+          </p>
+          {!!chain.text_problems.length && <p className="mt-1 max-w-[56ch]">{chain.text_problems.slice(0, 12).join("; ")}.</p>}
           {!!chain.problems.length && (
             <ul className="mt-2 list-disc pl-5">
               {chain.problems.slice(0, 20).map((p, i) => (

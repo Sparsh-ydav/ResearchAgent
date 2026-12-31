@@ -3,7 +3,7 @@ import type { EditorState, Transaction } from "@tiptap/pm/state";
 import type { Step } from "@tiptap/pm/transform";
 import type { Json } from "@/lib/database.types";
 import { isObject } from "./json";
-import { lostText } from "./lost";
+import { lostText, textInSteps } from "./lost";
 import { PaperError, checkDoc, parseSteps } from "./schema";
 import { stepPages, type FetchPage } from "./steps";
 
@@ -52,6 +52,8 @@ export type SessionOptions = {
   keep(pending: Pending | null): boolean;
   onStatus?(status: SyncStatus): void;
   onLost?(text: string): void;
+  /** Words someone else had saved, that an unsent deletion here has just removed. */
+  onRemoved?(text: string): void;
 };
 
 /** What save_section_steps() announces to everyone who has the project open. */
@@ -79,7 +81,7 @@ const plain = (step: Step): Json => JSON.parse(JSON.stringify(step.toJSON()));
 const clientIdOf = (state: EditorState) =>
   String((state.plugins.find((p) => "historyPreserveItems" in p.spec)!.spec as unknown as { config: { clientID: string } }).config.clientID);
 
-function within<T>(work: Promise<T>): Promise<T> {
+export function within<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("Timed out")), TIMING.timeout);
@@ -123,6 +125,11 @@ export class SyncSession {
     this.behind = true;
     this.report();
     this.plan();
+  }
+
+  /** The last attempt to reach the server failed, or it refused. */
+  get failing() {
+    return this.failures > 0 || this.refused !== null;
   }
 
   get version() {
@@ -196,19 +203,32 @@ export class SyncSession {
     });
   }
 
+  /** Edits the server doesn't have yet. */
+  pending(): Pending | null {
+    const pending = sendableSteps(this.host.state());
+    return pending && { clientId: String(pending.clientID), version: pending.version, steps: pending.steps.map(plain) };
+  }
+
+  /**
+   * Gives up on edits the server won't take, so that work can go on from the last saved text. Hands
+   * their words to `onLost`. The page has to be opened again afterwards.
+   */
+  setAside() {
+    const pending = this.pending();
+    if (pending) this.options.onLost?.(textInSteps(pending.steps));
+    this.options.keep(null);
+    this.ended = true;
+    clearTimeout(this.wake);
+    clearTimeout(this.keepTimer);
+    this.settle();
+  }
+
   /** Writes unsent edits to the browser's storage, or clears them if there are none. Returns false if that failed. */
   keepNow(): boolean {
     clearTimeout(this.keepTimer);
     this.keepTimer = undefined;
     if (this.ended) return this.kept;
-    const pending = sendableSteps(this.host.state());
-    this.kept = this.options.keep(
-      pending && {
-        clientId: String(pending.clientID),
-        version: pending.version,
-        steps: pending.steps.map(plain),
-      },
-    );
+    this.kept = this.options.keep(this.pending());
     this.report();
     return this.kept;
   }
@@ -393,14 +413,19 @@ export class SyncSession {
       const tr = receiveTransaction(state, parseSteps(steps, state.schema), senders, { mapSelectionBackward: true });
       const theirs = senders.findIndex((id) => id !== clientID);
       let lost = "";
+      let removed = "";
       if (tr.docChanged) {
         checkDoc(tr.doc);
         const waiting = unsent.slice(theirs);
         const left = (tr.getMeta("collab$") as { unconfirmed: unknown[] }).unconfirmed.length;
         if (left < waiting.length) lost = lostText(state.doc, waiting, tr.mapping);
+        // The transaction takes our edits off, adds theirs, and puts ours back. Did ours remove any of theirs?
+        const theirsEnd = waiting.length + steps.length - (theirs < 0 ? steps.length : theirs);
+        if (tr.steps.length > theirsEnd) removed = lostText(tr.docs[theirsEnd], tr.steps.slice(waiting.length, theirsEnd), tr.mapping.slice(theirsEnd));
       }
       this.host.dispatch(tr);
       if (lost) this.options.onLost?.(lost);
+      if (removed) this.options.onRemoved?.(removed);
       this.keepTimer ??= setTimeout(() => this.keepNow(), 0);
     } catch {
       this.broken = true;

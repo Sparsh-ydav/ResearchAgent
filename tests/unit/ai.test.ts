@@ -23,6 +23,7 @@ beforeEach(() => {
   vi.stubEnv("AI_MODEL", FAKE_MODEL);
   vi.stubEnv("AI_API_KEY", FAKE_KEY);
   vi.stubEnv("AI_BASE_URL", base);
+  vi.stubEnv("SUPABASE_SECRET_KEY", "secret-for-tests");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -101,6 +102,8 @@ describe("suggestRewrite", () => {
       vi.stubEnv("AI_BASE_URL", base);
     }
     expect(aiConfigured()).toBe(true);
+    vi.stubEnv("SUPABASE_SECRET_KEY", ""); // the answer couldn't be stored, so don't pay for one
+    expect(aiConfigured()).toBe(false);
   });
 });
 

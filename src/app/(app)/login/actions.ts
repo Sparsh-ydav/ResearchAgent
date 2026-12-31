@@ -15,10 +15,17 @@ export async function sendMagicLink(_prev: LoginState, form: FormData): Promise<
   const next = safeNextPath(form.get("next") as string | null, site);
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: confirmUrl(next, site), shouldCreateUser: true },
-  });
+  const emailRedirectTo = confirmUrl(next, site);
+
+  // A guest keeps their account, and its projects, by adding an address to it. That fails if the
+  // address has an account already; then this is an ordinary sign-in, as the page warns.
+  const { data } = await supabase.auth.getUser();
+  if (data.user?.is_anonymous) {
+    const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo });
+    if (!error) return { sentTo: email };
+  }
+
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo, shouldCreateUser: true } });
 
   if (error) {
     if (error.status === 429) return { error: "Too many sign-in emails. Wait a minute and try again." };

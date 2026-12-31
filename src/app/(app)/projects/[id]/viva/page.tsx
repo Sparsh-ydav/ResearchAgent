@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getUser } from "@/lib/supabase/server";
+import { getUser, rows } from "@/lib/supabase/server";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
@@ -19,12 +19,14 @@ export default async function VivaPage({ params }: { params: Promise<{ id: strin
   if (!user) redirect("/login");
 
   // Students get the same 404 as people outside the project.
-  const { data: member } = await supabase
-    .from("project_members")
-    .select("role, projects(id, title, citation_style)")
-    .eq("project_id", id)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const member = rows(
+    await supabase
+      .from("project_members")
+      .select("role, projects(id, title, citation_style)")
+      .eq("project_id", id)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  );
   const project = member?.projects;
   if (member?.role !== "professor" || !project) notFound();
 

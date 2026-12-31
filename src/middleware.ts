@@ -5,6 +5,7 @@ export function middleware(request: NextRequest) {
   return updateSession(request);
 }
 
+/** Only pages with an account. The front page, robots.txt and figures don't depend on Supabase. */
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/projects/:path*", "/invite/:path*", "/login/:path*", "/guest", "/account"],
 };

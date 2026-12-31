@@ -70,8 +70,14 @@ function recordKeys(prefix: string): string[] {
 
 /** Gives an editor its client id, along with any edits left behind in this browser. */
 export async function claimTab(userId: string, sectionId: string): Promise<Claim> {
-  // Editors of this page that are still sending in the background hand their edits over.
-  background.get(sectionId)?.forEach((session) => session.end());
+  // Editors of this page that are still sending in the background hand their edits over: through the
+  // browser's storage, or directly if that is full or blocked.
+  const direct: { pending: Pending; release: Release }[] = [];
+  background.get(sectionId)?.forEach((session) => {
+    const pending = session.pending();
+    if (pending && !session.keepNow()) direct.push({ pending, release: () => {} });
+    session.end();
+  });
 
   let previous: string | null = null;
   try {
@@ -84,7 +90,7 @@ export async function claimTab(userId: string, sectionId: string): Promise<Claim
     .flatMap((key) => read(key) ?? [])
     .sort((a, b) => rank(b) - rank(a));
 
-  const claimed: { pending: Pending; release: Release }[] = [];
+  const claimed = direct;
   for (const { clientId } of records) {
     // Locks are freed a moment after a tab closes; after a reload, that tab was this one.
     const release = await lock(clientId, clientId === previous ? 3000 : 200);
@@ -112,7 +118,9 @@ export function pendingStore(userId: string, sectionId: string, clientId: string
       return true;
     } catch {
       try {
-        localStorage.removeItem(key); // out of space: an outdated record is worse than none
+        // Out of space. A record made on the same version holds the first of these edits, which is
+        // better than nothing; any other is out of date, which is worse.
+        if (pending && read(key)?.version !== pending.version) localStorage.removeItem(key);
       } catch {}
       return false;
     }

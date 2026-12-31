@@ -116,7 +116,7 @@ function AskForm({ ask, access, onAsk, onCancel }: Props & { ask: Ask }) {
       ) : (
         <>
           <span className="thread-quote thread-quote-ai line-clamp-3">{ask.quote}</span>
-          <p className="mt-2 text-base">An AI will rewrite these words. Your professor sees the result and decides.</p>
+          <p className="mt-2 text-base">These words are sent to Google’s Gemini, which rewrites them. Your professor sees the result and decides.</p>
           <div className="mt-2 grid gap-2">
             {(Object.keys(SUGGESTION_KINDS) as SuggestionKind[]).map((kind, i) => (
               <button

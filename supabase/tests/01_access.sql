@@ -40,17 +40,14 @@ select is_empty(
 select results_eq(
   $$ select (table_name || '.' || column_name)::text collate "default" from information_schema.column_privileges
      where table_schema = 'public' and grantee = 'authenticated' and privilege_type = 'UPDATE' order by 1 $$,
-  array['projects.citation_style', 'projects.deadline', 'projects.description', 'projects.title', 'users.display_name'],
-  '... apart from project settings and their own name');
+  array['projects.citation_style', 'projects.deadline', 'projects.description', 'projects.title'],
+  '... apart from project settings');
 select is_empty(
   $$ select proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute') $$,
   'signed-out visitors can run no function');
 select results_eq(
   $$ select proname::text collate "default" from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', oid, 'execute') order by proname $$,
-  array['accept_invite', 'add_section', 'add_source', 'create_invite', 'create_project', 'decide_ai_suggestion', 'generate_viva_package',
-        'get_invite_preview', 'has_project_role', 'is_project_member', 'mark_thread_read', 'move_section', 'open_comment_thread', 'reply_to_thread',
-        'request_ai_suggestion', 'restore_section_version', 'review_source', 'save_section_steps', 'save_section_version', 'set_section_status',
-        'set_thread_resolved', 'shares_project_with', 'source_file_project_id', 'topic_project_id', 'unread_comments', 'verify_activity_chain'],
+  array['accept_invite', 'add_section', 'add_source', 'cancel_invite', 'create_invite', 'create_project', 'decide_ai_suggestion', 'edit_source', 'generate_viva_package', 'get_invite_preview', 'has_project_role', 'is_project_member', 'mark_thread_read', 'may_add_file', 'move_section', 'open_comment_thread', 'remove_section', 'rename_section', 'reply_to_thread', 'request_ai_suggestion', 'restore_section_version', 'review_source', 'save_section_steps', 'save_section_version', 'set_display_name', 'set_section_status', 'set_thread_resolved', 'shares_project_with', 'source_file_project_id', 'topic_project_id', 'unread_comments', 'verify_activity_chain', 'waiting_for_me', 'withdraw_source'],
   'signed-in people can run these functions and no others');
 select is_empty(
   $$ select proname from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and not coalesce(proconfig @> array['search_path=""'], false) $$,

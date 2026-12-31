@@ -20,9 +20,9 @@ function config() {
   return { model, apiKey, baseUrl };
 }
 
-/** False until the site's owner has set AI_MODEL and AI_API_KEY. */
+/** False until the site's owner has set AI_MODEL, AI_API_KEY and the key that stores the answers. */
 export function aiConfigured(): boolean {
-  return config() !== null;
+  return config() !== null && !!process.env.SUPABASE_SECRET_KEY;
 }
 
 /**

@@ -39,6 +39,8 @@ export type VivaData = {
   versions: Version[];
   ai: AiEntry[];
   comments: Thread[];
+  /** Texts that don't follow from their recorded edits. Added by the server; see verify.ts. */
+  text_problems?: string[];
 };
 
 /** data/chain.json in the ZIP. The page shows it beside the downloads. */
@@ -48,5 +50,6 @@ export type ChainResult = {
   entries: number;
   latest_hash: string;
   problems: ChainProblem[];
+  text_problems: string[];
 };
 

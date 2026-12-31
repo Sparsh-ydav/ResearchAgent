@@ -1,0 +1,60 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+let opening: Promise<boolean> | null = null;
+
+/** Once per page load, even if React starts the effect twice. An existing session is kept. */
+function openOnce() {
+  return (opening ??= (async () => {
+    const { auth } = createClient();
+    const { data } = await auth.getSession();
+    if (data.session) return true;
+    const { error } = await auth.signInAnonymously();
+    if (error) console.error("Couldn't open a guest account:", error.message);
+    return !error;
+  })().catch(() => false));
+}
+
+/**
+ * Opens the account from the visitor's own browser. Supabase limits new guests per network, so doing
+ * this on our server would count every visitor as one, and crawlers would each get an account.
+ */
+export function OpenGuest({ next }: { next: string }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    openOnce().then((ok) => {
+      if (ok) window.location.replace(next);
+      else setFailed(true);
+    });
+  }, [next]);
+
+  if (!failed) {
+    return (
+      <>
+        <p role="status">Opening a guest account in this browser…</p>
+        <noscript>
+          <p className="mt-4 font-bold">ResearchMate needs JavaScript. Turn it on and reload this page.</p>
+        </noscript>
+      </>
+    );
+  }
+  return (
+    <>
+      <p role="alert" className="mb-6 max-w-[48ch]">
+        We couldn&apos;t open a guest account just now. Many people may be joining from your network. Try again in a while,
+        or sign in with your email.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
+          Try again
+        </button>
+        <a href={`/login?next=${encodeURIComponent(next)}`} className="btn-outline">
+          Sign in with email
+        </a>
+      </div>
+    </>
+  );
+}

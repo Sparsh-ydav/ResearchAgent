@@ -6,6 +6,7 @@ import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { formatDate } from "@/lib/format";
 import { ProjectUnread, UnreadProjects } from "@/components/unread";
 import { countUnread } from "@/lib/comments";
+import { waitingSummary } from "@/lib/sections";
 import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
 
@@ -15,13 +16,14 @@ export default async function ProjectsPage() {
   const { supabase, user } = await getUser();
   if (!user) redirect("/login");
 
-  const [{ data: memberships, error }, { data: unread }] = await Promise.all([
+  const [{ data: memberships, error }, { data: unread }, { data: waiting }] = await Promise.all([
     supabase
       .from("project_members")
       .select("role, projects(id, title, deadline, citation_style)")
       .eq("user_id", user.id)
       .order("joined_at", { ascending: false }),
     supabase.rpc("unread_comments"),
+    supabase.rpc("waiting_for_me"),
   ]);
 
   return (
@@ -70,6 +72,7 @@ export default async function ProjectsPage() {
                       {CITATION_STYLE_LABELS[p.citation_style]}
                       <br />
                       <ProjectUnread projectId={p.id} />
+                      {waitingSummary(waiting ?? [], p.id) && <strong className="block">{waitingSummary(waiting ?? [], p.id)}</strong>}
                     </p>
                   </li>
                 ),

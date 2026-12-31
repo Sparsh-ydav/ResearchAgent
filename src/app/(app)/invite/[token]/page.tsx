@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/supabase/server";
+import { getUser, rows } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/format";
 import { AcceptButton } from "./accept-button";
 import { Sheet } from "@/components/sheet";
@@ -13,8 +13,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const { supabase, user } = await getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/invite/${token}`)}`);
 
-  const { data } = await supabase.rpc("get_invite_preview", { p_token: token });
-  const invite = data?.[0];
+  const invite = rows(await supabase.rpc("get_invite_preview", { p_token: token }))?.[0];
 
   let body: React.ReactNode;
   if (!invite) {
@@ -42,10 +41,18 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     );
   } else if (invite.email !== user.email?.toLowerCase()) {
     body = (
-      <p>
-        This invite was sent to <strong>{invite.email}</strong>, but you&apos;re signed in as{" "}
-        <strong>{user.email}</strong>. Sign out and sign in with the invited address to accept it.
-      </p>
+      <>
+        <p>
+          This invite was sent to <strong>{invite.email}</strong>, but you&apos;re signed in as <strong>{user.email}</strong>.
+          Sign in with the invited address to accept it.
+        </p>
+        <form action="/auth/signout" method="post">
+          <input type="hidden" name="next" value={`/invite/${token}`} />
+          <button type="submit" className="btn-primary">
+            Sign out and switch
+          </button>
+        </form>
+      </>
     );
   } else {
     body = (
@@ -61,7 +68,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   }
 
   return (
-    <Sheet figure={2} title="You’re invited">
+    <Sheet figure={2} title={invite?.status === "valid" ? "You’re invited" : "This invite"}>
       <div className="space-y-5">{body}</div>
     </Sheet>
   );

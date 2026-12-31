@@ -13,7 +13,7 @@ type Props = {
   onDismissed(): void;
 };
 
-/** Offers back text that was typed here but deleted by someone else before it could be saved. */
+/** Offers back words that two people's edits, or an edit that couldn't be saved, left out. */
 export function LostWords({ userId, sectionId, onGrow, onDismissed }: Props) {
   const store = useMemo(() => lostStore(userId, sectionId), [userId, sectionId]);
   const lost = useSyncExternalStore(store.subscribe, store.list, () => NONE);
@@ -29,8 +29,12 @@ export function LostWords({ userId, sectionId, onGrow, onDismissed }: Props) {
     <div role="alert" className={text ? "mt-1 border-t-2 border-ink pt-2" : ""}>
       {text && (
         <>
-          <p className="text-base font-bold">Someone removed the text you were typing in. These unsaved words were left out:</p>
-          <blockquote tabIndex={0} aria-label="Unsaved words" className="lost-words" data-testid="lost-words">
+          <p className="text-base font-bold">
+            {lost.every((entry) => entry.theirs)
+              ? "Someone was writing in a passage you deleted. Their words went with it:"
+              : "These words couldn't be kept in the text. Copy them if you need them:"}
+          </p>
+          <blockquote tabIndex={0} aria-label="Words left out" className="lost-words" data-testid="lost-words">
             {text}
           </blockquote>
           <div className="flex flex-wrap gap-x-6">

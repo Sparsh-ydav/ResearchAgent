@@ -16,11 +16,12 @@ const KINDS: { kind: SourceKind; label: string }[] = [
 
 const OFFLINE = "We couldn't reach the server. Check your connection and try again.";
 
-export function AddSourceForm({ projectId }: { projectId: string }) {
+/** Guests can't store files, so they add sources by DOI or address. */
+export function AddSourceForm({ projectId, canUpload }: { projectId: string; canUpload: boolean }) {
   const form = useRef<HTMLFormElement>(null);
   // A file that is stored but not yet listed, so trying again doesn't upload it twice.
   const stored = useRef<{ file: File; path: string } | null>(null);
-  const [kind, setKind] = useState<SourceKind>("pdf");
+  const [kind, setKind] = useState<SourceKind>(canUpload ? "pdf" : "doi");
   const [pending, setPending] = useState<"uploading" | "adding" | null>(null);
   const [round, setRound] = useState(0); // a new key empties the fields
   const [state, setState] = useState<AddSourceState>({});
@@ -35,7 +36,7 @@ export function AddSourceForm({ projectId }: { projectId: string }) {
       .upload(path, file, { contentType: "application/pdf" });
     if (error) {
       if (/size/i.test(error.message)) return { error: "That file is larger than 20 MB." };
-      if (/row-level security|jwt|unauthorized/i.test(error.message)) return { error: "Your session has expired. Reload the page and try again." };
+      if (/row-level security|jwt|unauthorized/i.test(error.message)) return { error: "The file wasn't accepted. You may have reached the limit of 100 files or 250 MB, or been signed out." };
       return { error: "We couldn't upload the file. Check your connection and try again." };
     }
     stored.current = { file, path };
@@ -74,7 +75,8 @@ export function AddSourceForm({ projectId }: { projectId: string }) {
       setPending(null);
     });
     if (result.added) {
-      setRound((n) => n + 1);
+      flushSync(() => setRound((n) => n + 1));
+      form.current?.querySelector<HTMLElement>("button[type=submit]")?.focus(); // the fields were replaced
       stored.current = null;
     } else if (result.errors) {
       form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
@@ -101,7 +103,7 @@ export function AddSourceForm({ projectId }: { projectId: string }) {
       <fieldset disabled={!!pending}>
         <legend className="label">What are you adding?</legend>
         <div className="mt-1 flex flex-wrap gap-x-7">
-          {KINDS.map((k) => (
+          {KINDS.filter((k) => canUpload || k.kind !== "pdf").map((k) => (
             <label key={k.kind} className="flex min-h-11 cursor-pointer items-center gap-2.5">
               <input
                 type="radio"
@@ -117,6 +119,7 @@ export function AddSourceForm({ projectId }: { projectId: string }) {
             </label>
           ))}
         </div>
+        {!canUpload && <p className="text-base">Sign in with your email to add PDF files.</p>}
       </fieldset>
       <input type="hidden" name="kind" value={kind} />
 

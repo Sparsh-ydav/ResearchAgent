@@ -1,11 +1,12 @@
 import { getUser } from "@/lib/supabase/server";
 import { friendlyDbError } from "@/lib/errors";
 import { buildPackage } from "@/lib/viva/package";
+import { checkPaper } from "@/lib/viva/verify";
 import type { VivaData } from "@/lib/viva/types";
 
 export const runtime = "nodejs";
-/** A long project takes some seconds to set. */
-export const maxDuration = 60;
+/** A long thesis takes a while to set. This is the most a free Vercel plan allows. */
+export const maxDuration = 300;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,7 +43,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
-    const zip = await buildPackage(data as unknown as VivaData);
+    const viva = data as unknown as VivaData;
+    const zip = await buildPackage({ ...viva, text_problems: await checkPaper(supabase, viva) });
     return new Response(zip as Uint8Array<ArrayBuffer>, {
       headers: { ...HEADERS, "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="viva-package.zip"' },
     });

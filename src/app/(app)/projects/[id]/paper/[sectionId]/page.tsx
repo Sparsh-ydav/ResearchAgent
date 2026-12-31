@@ -5,7 +5,7 @@ import { aiConfigured } from "@/lib/ai/suggest";
 import { SectionWorkspace } from "@/components/editor/section-workspace";
 import { titleSize } from "@/components/sheet";
 import { memberName } from "@/lib/sections";
-import { getUser } from "@/lib/supabase/server";
+import { getUser, rows } from "@/lib/supabase/server";
 
 type Params = { params: Promise<{ id: string; sectionId: string }> };
 
@@ -27,7 +27,7 @@ export default async function SectionPage({ params }: Params) {
   if (!user) redirect("/login");
 
   // RLS returns nothing for non-members, so they get the same 404 as a missing section.
-  const [{ data: project }, { data: section }, { data: members }] = await Promise.all([
+  const [projectRow, sectionRow, memberRows] = await Promise.all([
     supabase.from("projects").select("title").eq("id", id).maybeSingle(),
     supabase
       .from("sections")
@@ -37,6 +37,7 @@ export default async function SectionPage({ params }: Params) {
       .maybeSingle(),
     supabase.from("project_members").select("role, user_id, users(display_name, email)").eq("project_id", id),
   ]);
+  const [project, section, members] = [rows(projectRow), rows(sectionRow), rows(memberRows)];
   if (!project || !section) notFound();
 
   const access = !aiConfigured() ? "unavailable" : user.is_anonymous ? "guest" : "ready";

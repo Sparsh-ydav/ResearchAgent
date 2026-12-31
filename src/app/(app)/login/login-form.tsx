@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
 import { sendMagicLink, type LoginState } from "./actions";
 import { FormStatus } from "@/components/form-status";
+import { useKeptForm } from "@/components/use-kept-form";
 
 export function LoginForm({ next }: { next?: string }) {
-  const [state, action, pending] = useActionState<LoginState, FormData>(sendMagicLink, {});
+  const { state, pending, formProps, buttonProps } = useKeptForm<LoginState>(sendMagicLink, {});
 
   if (state.sentTo) {
     return (
@@ -14,7 +14,7 @@ export function LoginForm({ next }: { next?: string }) {
   }
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form {...formProps} className="space-y-4">
       <input type="hidden" name="next" value={next ?? ""} />
       <div>
         <label htmlFor="email" className="label">
@@ -34,9 +34,7 @@ export function LoginForm({ next }: { next?: string }) {
       <div id="login-error">
         <FormStatus error={state.error} />
       </div>
-      <button type="submit" className="btn-primary" disabled={pending}>
-        {pending ? "Sending…" : "Email me a sign-in link"}
-      </button>
+      <button {...buttonProps}>{pending ? "Sending…" : "Email me a sign-in link"}</button>
     </form>
   );
 }

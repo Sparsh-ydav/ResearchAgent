@@ -10,10 +10,23 @@ export type Unread = Database["public"]["Functions"]["unread_comments"]["Returns
 const PAGE = 1000; // PostgREST returns no more rows than this at once
 const IDS = 100; // ids in one address
 
+/** All rows of a query, a page at a time. Null if any page fails. */
+export async function everyRow<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> {
+  const all: T[] = [];
+  for (;;) {
+    const { data, error } = await page(all.length, all.length + PAGE - 1);
+    if (error || !data) return null;
+    all.push(...data);
+    if (data.length < PAGE) return all;
+  }
+}
+
 /** A section's threads with their comments, oldest first. Null if they can't be loaded. */
 export async function loadThreads(supabase: SupabaseClient<Database>, sectionId: string): Promise<Thread[] | null> {
-  const { data: threads, error } = await supabase.from("comment_threads").select("*").eq("section_id", sectionId).order("created_at");
-  if (error) return null;
+  const threads = await everyRow((from, to) =>
+    supabase.from("comment_threads").select("*").eq("section_id", sectionId).order("created_at").order("id").range(from, to),
+  );
+  if (!threads) return null;
 
   const comments = new Map<string, Comment[]>(threads.map((t) => [t.id, []]));
   for (let i = 0; i < threads.length; i += IDS) {

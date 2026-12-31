@@ -13,7 +13,13 @@ export default async function AppLayout({ children }: Readonly<{ children: React
         {user && (
           <nav aria-label="Account" className="flex flex-wrap items-center gap-x-6">
             <span className="[overflow-wrap:anywhere]">
-              {user.is_anonymous ? "Guest (temporary account in this browser)" : user.email}
+              {user.is_anonymous ? (
+                "Guest (temporary account in this browser)"
+              ) : (
+                <Link href="/account" className="underline-offset-4 hover:underline">
+                  {user.email}
+                </Link>
+              )}
             </span>
             {user.is_anonymous ? (
               <Link href="/login" className="btn-secondary">

@@ -216,6 +216,20 @@ export async function addSection(projectId: string, _prev: ActionResult & { adde
   return error ? { error: friendlyDbError(error, "We couldn't add the section. Please try again.") } : { added: title };
 }
 
+export async function renameSection(sectionId: string, title: string): Promise<ActionResult> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { error } = await supabase.rpc("rename_section", { p_section_id: sectionId, p_title: title });
+  return error ? { error: friendlyDbError(error, "We couldn't rename the section. Please try again.") } : {};
+}
+
+export async function removeSection(sectionId: string): Promise<ActionResult> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { error } = await supabase.rpc("remove_section", { p_section_id: sectionId });
+  return error ? { error: friendlyDbError(error, "We couldn't remove the section. Please try again.") } : {};
+}
+
 /** `position` counts from 1. */
 export async function moveSection(sectionId: string, position: number): Promise<ActionResult> {
   const { supabase, user } = await getUser();

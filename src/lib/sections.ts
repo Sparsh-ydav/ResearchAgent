@@ -86,3 +86,28 @@ export function normalizeLink(raw: string): string | null {
     return null;
   }
 }
+
+type Waiting = { project_id: string; section_id: string | null; kind: "suggestion" | "section" | "source"; waiting: number };
+
+/** Suggestions a professor hasn't decided on, per section. */
+export function suggestionsWaiting(rows: Waiting[]): Record<string, number> {
+  return Object.fromEntries(rows.flatMap((r) => (r.kind === "suggestion" && r.section_id ? [[r.section_id, r.waiting]] : [])));
+}
+
+/** "2 suggestions waiting" */
+export function waitingLabel(n: number, what: string): string {
+  return `${n} ${what}${n === 1 ? "" : "s"} waiting`;
+}
+
+/** Everything a professor has to decide in one project: "1 section to approve, 2 suggestions waiting". Empty if nothing. */
+export function waitingSummary(rows: Waiting[], projectId: string): string {
+  const total = (kind: Waiting["kind"]) => rows.reduce((sum, r) => sum + (r.project_id === projectId && r.kind === kind ? r.waiting : 0), 0);
+  const ready = total("section");
+  return [
+    ready && `${ready} ${ready === 1 ? "section" : "sections"} to approve`,
+    total("suggestion") && waitingLabel(total("suggestion"), "suggestion"),
+    total("source") && waitingLabel(total("source"), "source"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}

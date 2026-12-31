@@ -4,30 +4,39 @@ import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { confirmDestination } from "@/lib/redirect";
 
+const site = () => publicEnv.siteUrl();
+const go = (path: string) => NextResponse.redirect(new URL(path, site()), { status: 303 });
+const failed = (next: string) => go(`/login?error=link&next=${encodeURIComponent(next)}`);
+
 /**
  * Landing point for sign-in emails, which arrive in one of two forms:
- *   ?code=...        Supabase's standard email. Works in the browser that asked for the link.
- *   ?token_hash=...  Our own template (supabase/templates/magic_link.html). Works on any device.
+ *   ?code=...        Supabase's standard email. Only works in the browser that asked for the link,
+ *                    so it can be used straight away.
+ *   ?token_hash=...  Our own template (supabase/templates/magic_link.html). Works on any device, so
+ *                    a person has to press a button first: mail filters open links before people do,
+ *                    and would use it up.
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  const site = publicEnv.siteUrl();
-  const next = confirmDestination(params.get("next"), site);
-
+  const next = confirmDestination(params.get("next"), site());
   const code = params.get("code");
-  const tokenHash = params.get("token_hash");
-  const type = params.get("type") as EmailOtpType | null;
-
-  if (code || (tokenHash && type)) {
+  if (code) {
     const { auth } = await createClient();
-    const { error } = code
-      ? await auth.exchangeCodeForSession(code)
-      : await auth.verifyOtp({ type: type!, token_hash: tokenHash! });
-    if (!error) return NextResponse.redirect(new URL(next, site));
+    const { error } = await auth.exchangeCodeForSession(code);
+    return error ? failed(next) : go(next);
   }
+  const [tokenHash, type] = [params.get("token_hash"), params.get("type")];
+  if (!tokenHash || !type) return failed(next);
+  return go(`/login/link?${new URLSearchParams({ token_hash: tokenHash, type, next })}`);
+}
 
-  const failed = new URL("/login", site);
-  failed.searchParams.set("error", "link");
-  failed.searchParams.set("next", next);
-  return NextResponse.redirect(failed);
+/** The button on /login/link. */
+export async function POST(request: NextRequest) {
+  const from = request.headers.get("sec-fetch-site");
+  if (from && from !== "same-origin") return new NextResponse(null, { status: 403 });
+  const form = await request.formData();
+  const next = confirmDestination(String(form.get("next") ?? ""), site());
+  const { auth } = await createClient();
+  const { error } = await auth.verifyOtp({ type: String(form.get("type")) as EmailOtpType, token_hash: String(form.get("token_hash")) });
+  return error ? failed(next) : go(next);
 }

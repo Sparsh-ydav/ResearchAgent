@@ -41,7 +41,8 @@ export async function updateProject(
   _prev: ProjectFormState,
   form: FormData,
 ): Promise<ProjectFormState> {
-  const parsed = parseProjectInput(form);
+  // A deadline that has passed may stay as it is.
+  const parsed = parseProjectInput(form, new Date(), String(form.get("deadline_was") ?? ""));
   if (!parsed.ok) return { errors: parsed.errors };
 
   const { supabase, user } = await getUser();
@@ -75,7 +76,8 @@ export async function createInvite(projectId: string, _prev: InviteState, form: 
 
   const link = inviteUrl(publicEnv.siteUrl(), row.token);
 
-  if (!serverEnv.inviteEmailsEnabled()) {
+  // A guest hasn't proven who they are, so this site won't email strangers for them.
+  if (user.is_anonymous || !serverEnv.inviteEmailsEnabled()) {
     revalidatePath(`/projects/${projectId}`);
     return { link, email, emailed: false, emailSkipped: true };
   }
@@ -92,4 +94,13 @@ export async function createInvite(projectId: string, _prev: InviteState, form: 
 
   revalidatePath(`/projects/${projectId}`);
   return { link, email, emailed: !mailError };
+}
+
+export async function cancelInvite(projectId: string, inviteId: string): Promise<{ error?: string }> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: "Your session has expired. Sign in again." };
+  const { error } = await supabase.rpc("cancel_invite", { p_invite_id: inviteId });
+  if (error) return { error: friendlyDbError(error, "We couldn't cancel the invite. Please try again.") };
+  revalidatePath(`/projects/${projectId}`);
+  return {};
 }

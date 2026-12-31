@@ -1,16 +1,20 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useEffect, useState } from "react";
 import { createInvite, type InviteState } from "../actions";
 import { FormStatus } from "@/components/form-status";
+import { useKeptForm } from "@/components/use-kept-form";
 
 export function InviteForm({ projectId }: { projectId: string }) {
-  const [state, action, pending] = useActionState<InviteState, FormData>(createInvite.bind(null, projectId), {});
-  const [copied, setCopied] = useState(false);
+  const { state, pending, form, formProps, buttonProps } = useKeptForm<InviteState>(createInvite.bind(null, projectId), {});
+  const [copied, setCopied] = useState("");
+  useEffect(() => {
+    if (state.link) form.current?.reset(); // ready for the next address
+  }, [state.link, form]);
 
   return (
     <div className="space-y-4">
-      <form action={action} className="flex flex-col gap-3 sm:flex-row sm:items-end" noValidate>
+      <form {...formProps} className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex-1">
           <label htmlFor="invite-email" className="label">
             Student&apos;s email
@@ -26,9 +30,7 @@ export function InviteForm({ projectId }: { projectId: string }) {
             aria-describedby="invite-hint"
           />
         </div>
-        <button type="submit" className="btn-primary" disabled={pending}>
-          {pending ? "Inviting…" : "Send invite"}
-        </button>
+        <button {...buttonProps}>{pending ? "Inviting…" : "Send invite"}</button>
       </form>
       <p id="invite-hint" className="text-base">
         The link works once, only for this email address, and expires in 7 days.
@@ -56,7 +58,7 @@ export function InviteForm({ projectId }: { projectId: string }) {
             id="invite-link"
             readOnly
             value={state.link}
-            className="input "
+            className="input"
             onFocus={(e) => e.currentTarget.select()}
             data-testid="invite-link"
           />
@@ -65,10 +67,10 @@ export function InviteForm({ projectId }: { projectId: string }) {
             className="btn-secondary"
             onClick={async () => {
               await navigator.clipboard.writeText(state.link!);
-              setCopied(true);
+              setCopied(state.link!);
             }}
           >
-            {copied ? "Copied" : "Copy link"}
+            {copied === state.link ? "Copied" : "Copy link"}
           </button>
         </div>
       )}

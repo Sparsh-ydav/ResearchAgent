@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { addSection, moveSection } from "./paper/actions";
+import { SectionTools } from "./section-tools";
 import { StatusMark } from "@/components/editor/status-mark";
 import { useProjectChannel } from "@/components/editor/use-project-channel";
 import { FormStatus } from "@/components/form-status";
 import { UnreadBadge } from "@/components/unread";
+import { useKeptForm } from "@/components/use-kept-form";
 import { countUnread } from "@/lib/comments";
 import type { SectionStatus } from "@/lib/database.types";
 import { formatDateTime } from "@/lib/format";
-import { MAX_TITLE, moveItem, progressSummary, viewerNames, wordLabel, type Member } from "@/lib/sections";
+import { MAX_TITLE, moveItem, progressSummary, suggestionsWaiting, viewerNames, waitingLabel, wordLabel, type Member } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
 
 export type SectionRow = {
@@ -22,10 +25,11 @@ export type SectionRow = {
   last_edited_by: string | null;
 };
 
-type Props = { projectId: string; initial: SectionRow[]; initialUnread: Record<string, number>; members: Member[]; userId: string };
+type Props = { projectId: string; initial: SectionRow[]; initialUnread: Record<string, number>; initialWaiting: Record<string, number>; members: Member[]; userId: string };
 
 /** Every section of the paper with its progress, kept up to date, in an order anyone can change. */
-export function PaperProgress({ projectId, initial, initialUnread, members, userId }: Props) {
+export function PaperProgress({ projectId, initial, initialUnread, initialWaiting, members, userId }: Props) {
+  const router = useRouter();
   const [sections, setSections] = useState(initial);
   const [unread, setUnread] = useState(initialUnread);
   const [news, setNews] = useState("");
@@ -53,14 +57,23 @@ export function PaperProgress({ projectId, initial, initialUnread, members, user
     if (data && mine === unreadRequest.current) setUnread(countUnread(data, "section_id"));
   }, [supabase]);
 
+  const [waiting, setWaiting] = useState(initialWaiting);
+  const refreshWaiting = useCallback(async () => {
+    const { data } = await supabase.rpc("waiting_for_me");
+    if (data) setWaiting(suggestionsWaiting(data));
+  }, [supabase]);
+
   const { viewers } = useProjectChannel(projectId, {
     onEvent: (event) => {
       if (event === "comments") void refreshUnread();
+      else if (event === "suggestions") void refreshWaiting();
+      else if (event === "members" || event === "sources") router.refresh(); // drawn by the server, outside this list
       else if (event === "steps" || event === "sections") void refresh();
     },
     onJoined: () => {
       void refresh();
       void refreshUnread();
+      void refreshWaiting();
     },
   });
 
@@ -122,9 +135,10 @@ export function PaperProgress({ projectId, initial, initialUnread, members, user
                 <span className="section-edited">
                   {section.last_edited_at ? `Edited ${formatDateTime(section.last_edited_at)}${editor ? ` by ${editor}` : ""}` : "No edits yet"}
                 </span>
-                {(here.length > 0 || unread[section.id] > 0) && (
+                {(here.length > 0 || unread[section.id] > 0 || waiting[section.id] > 0) && (
                   <span className="section-viewers">
-                    <UnreadBadge count={unread[section.id] ?? 0} /> {here.length > 0 && `Viewing now: ${here.join(", ")}`}
+                    <UnreadBadge count={unread[section.id] ?? 0} />{" "}
+                    {waiting[section.id] > 0 && <span className="badge">{waitingLabel(waiting[section.id], "suggestion")}</span>} {here.length > 0 && `Viewing now: ${here.join(", ")}`}
                   </span>
                 )}
               </div>
@@ -132,6 +146,7 @@ export function PaperProgress({ projectId, initial, initialUnread, members, user
                 <MoveButton section={section} delta={-1} off={i === 0} onMove={move} />
                 <MoveButton section={section} delta={1} off={i === sections.length - 1} onMove={move} />
               </div>
+              <SectionTools section={section} removable={!section.last_edited_at && section.status === "not_started"} onChanged={refresh} />
             </li>
           );
         })}
@@ -166,13 +181,15 @@ function MoveButton({ section, delta, off, onMove }: { section: SectionRow; delt
 }
 
 function AddSection({ projectId, onAdded }: { projectId: string; onAdded(): void }) {
-  const [state, action, pending] = useActionState(addSection.bind(null, projectId), {});
+  const { state, pending, form, formProps, buttonProps } = useKeptForm<{ error?: string; added?: string }>(addSection.bind(null, projectId), {});
   useEffect(() => {
-    if (state.added) onAdded();
-  }, [state, onAdded]);
+    if (!state.added) return;
+    form.current?.reset();
+    onAdded();
+  }, [state, onAdded, form]);
 
   return (
-    <form action={action} noValidate className="mt-8 max-w-xl">
+    <form {...formProps} className="mt-8 max-w-xl">
       <label htmlFor="section-title" className="label">
         Add a section
       </label>
@@ -187,9 +204,7 @@ function AddSection({ projectId, onAdded }: { projectId: string; onAdded(): void
           aria-invalid={state.error ? true : undefined}
           aria-describedby="section-title-status"
         />
-        <button type="submit" className="btn-primary" disabled={pending}>
-          {pending ? "Adding…" : "Add section"}
-        </button>
+        <button {...buttonProps}>{pending ? "Adding…" : "Add section"}</button>
       </div>
       <div id="section-title-status" className="mt-1">
         <FormStatus error={state.error} success={state.added ? `${state.added} was added at the end.` : undefined} />

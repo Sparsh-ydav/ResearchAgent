@@ -30,7 +30,7 @@ export function section(n: number, title: string, content: Json = doc({ type: "p
   return { id: id(n), title, position: n, status: "not_started", content, version: 0, steps_hash: "0".repeat(64), word_count: 0, last_edited_at: null, last_edited_by: null, created_by: PROF, created_at: at(0), ...extra };
 }
 export function source(n: number, title: string, extra: Partial<VivaData["sources"][number]> = {}): VivaData["sources"][number] {
-  return { id: id(100 + n), kind: "url", title, authors: "", year: null, link: "https://example.org/", file_path: null, uploaded_by: STUDENT, created_at: at(n), status: "approved", review_note: "", reviewed_by: PROF, reviewed_at: at(n + 1), ...extra };
+  return { id: id(100 + n), kind: "url", title, authors: "", year: null, link: "https://example.org/", file_path: null, uploaded_by: STUDENT, created_at: at(n), status: "approved", review_note: "", reviewed_by: PROF, reviewed_at: at(n + 1), withdrawn_at: null, withdrawn_by: null, ...extra };
 }
 export function version(n: number, sectionId: string, extra: Partial<Version> = {}): Version {
   return { id: id(200 + n), section_id: sectionId, number: n, reason: "manual", restored_from: null, title: "", status: "drafting", step_version: n, steps_hash: "a".repeat(64), word_count: 10 * n, diff: [], author_id: STUDENT, created_at: at(n), ...extra };

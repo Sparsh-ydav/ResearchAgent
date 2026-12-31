@@ -91,7 +91,9 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
         (item.querySelector<HTMLElement>("[aria-expanded]") ?? item).focus({ preventScroll: true });
         item.scrollIntoView({ block: "nearest" });
       } else {
-        // Someone who clicked in the text keeps their place in it: only the panel scrolls.
+        // On a phone the panel is below the text, so go there. Beside it, only the panel scrolls, and
+        // someone who clicked in the text keeps their place.
+        if (window.matchMedia("(width < 1024px)").matches) return item.scrollIntoView({ block: "center" });
         panel.current.scrollTop += item.getBoundingClientRect().top - panel.current.getBoundingClientRect().top - 16;
       }
     });
@@ -302,7 +304,11 @@ export function SectionWorkspace({ projectId, section, members, userId, isProfes
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-x-6">
                   {editor && <Toolbar editor={editor} label={`Format ${section.title}`} canEdit onComment={comment} onImprove={improve} />}
-                  <SaveStatus status={status} onRetry={() => { session?.retry(); editor?.commands.focus(); }} />
+                  <SaveStatus
+                    status={status}
+                    onRetry={() => { session?.retry(); editor?.commands.focus(); }}
+                    onSetAside={() => { session?.setAside(); window.location.reload(); }}
+                  />
                 </div>
               )}
               {lostWords}

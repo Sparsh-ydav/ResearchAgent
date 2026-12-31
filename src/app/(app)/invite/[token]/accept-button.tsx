@@ -9,7 +9,7 @@ export function AcceptButton({ token }: { token: string }) {
   return (
     <form action={action} className="space-y-3">
       <FormStatus error={state.error} />
-      <button type="submit" className="btn-primary" disabled={pending}>
+      <button type="submit" className="btn-primary" aria-disabled={pending || undefined}>
         {pending ? "Joining…" : "Accept invitation"}
       </button>
     </form>

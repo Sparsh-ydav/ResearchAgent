@@ -33,6 +33,29 @@ export async function addSource(projectId: string, form: FormData): Promise<AddS
   return { added: title };
 }
 
+/** Changes a source's details. It then needs a new review. */
+export async function editSource(projectId: string, sourceId: string, form: FormData): Promise<AddSourceState> {
+  const parsed = parseSourceInput(form);
+  if (!parsed.ok) return { errors: parsed.errors };
+  const { supabase, user } = await getUser();
+  if (!user) return { error: "Your session has expired. Sign in again." };
+  const { title, authors, year, link } = parsed.value;
+  const { error } = await supabase.rpc("edit_source", { p_source_id: sourceId, p_title: title, p_authors: authors, p_year: year, p_link: link });
+  if (error) return { error: friendlyDbError(error, "We couldn't save the changes. Please try again.") };
+  revalidatePath(`/projects/${projectId}/sources`);
+  return { added: title };
+}
+
+/** Takes a source out of the reference list, or puts it back. */
+export async function withdrawSource(projectId: string, sourceId: string, withdrawn: boolean): Promise<{ error?: string }> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: "Your session has expired. Sign in again." };
+  const { error } = await supabase.rpc("withdraw_source", { p_source_id: sourceId, p_withdrawn: withdrawn });
+  if (error) return { error: friendlyDbError(error, "We couldn't change the source. Please try again.") };
+  revalidatePath(`/projects/${projectId}/sources`);
+  return {};
+}
+
 export type ReviewState = { errors?: FieldErrors<ReviewInput>; error?: string; saved?: boolean };
 
 export async function reviewSource(projectId: string, sourceId: string, form: FormData): Promise<ReviewState> {

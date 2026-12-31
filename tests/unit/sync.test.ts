@@ -81,6 +81,7 @@ class Peer {
   session: SyncSession;
   status!: SyncStatus;
   lost: string[] = [];
+  removed: string[] = [];
   stored: Pending | null = null;
   storageWorks = true;
   busy = false;
@@ -97,6 +98,7 @@ class Peer {
       },
       onStatus: (status) => (this.status = status),
       onLost: (text) => this.lost.push(text),
+      onRemoved: (text) => this.removed.push(text),
     });
     server.peers.add(this);
     this.session.start();
@@ -299,6 +301,39 @@ describe("two people at once", () => {
     expect(a.text).toBe("Keep this.");
     expect(b.stored).toBeNull();
     expectConverged(server, a, b);
+  });
+
+  it("tells the person whose deletion took someone else's saved words with it", async () => {
+    const { server, a, b } = await pair(docOf("Keep this.", "Doomed line."));
+    b.apply(b.state.tr.delete(b.after("Keep this.") + 1, b.state.doc.content.size)); // not sent yet
+    a.type(" fresh words", a.after("Doomed line"));
+    await a.flush();
+    await settle();
+    expect(b.removed).toEqual(["fresh words"]);
+    expect([a.removed, a.lost, b.lost]).toEqual([[], [], []]);
+    expect(b.text).toBe("Keep this.");
+    expectConverged(server, a, b);
+  });
+
+  it("says nothing when a deletion is somewhere else", async () => {
+    const { server, a, b } = await pair(docOf("One.", "Two."));
+    b.apply(b.state.tr.delete(1, b.after("On")));
+    a.type(" more", a.after("Two"));
+    await a.flush();
+    await settle();
+    expect([b.removed, b.text]).toEqual([[], "e.|Two more."]);
+    expectConverged(server, a, b);
+  });
+
+  it("sets refused edits aside: their words are offered back and nothing is kept", async () => {
+    const { server, b } = await pair(docOf("Start."));
+    server.faults = ["refused"];
+    b.type(" never saved", b.after("Start"));
+    await b.flush();
+    expect(b.status.refused).toBeTruthy();
+    b.session.setAside();
+    expect(b.lost).toEqual([" never saved"]);
+    expect(b.stored).toBeNull();
   });
 
   it("offers back only what is gone", async () => {

@@ -78,6 +78,7 @@ export type Database = {
           expires_at: string;
           accepted_at: string | null;
           accepted_by: string | null;
+          cancelled_at: string | null;
         };
         Insert: never;
         Update: never;
@@ -151,6 +152,8 @@ export type Database = {
           review_note: string;
           reviewed_by: string | null;
           reviewed_at: string | null;
+          withdrawn_at: string | null;
+          withdrawn_by: string | null;
         };
         Insert: never;
         Update: never;
@@ -290,6 +293,16 @@ export type Database = {
       verify_activity_chain: {
         Args: { p_project_id: string };
         Returns: { id: number; problem: string }[];
+      };
+      cancel_invite: { Args: { p_invite_id: string }; Returns: undefined };
+      edit_source: { Args: { p_source_id: string; p_title: string; p_authors: string; p_year: number | null; p_link: string | null }; Returns: undefined };
+      withdraw_source: { Args: { p_source_id: string; p_withdrawn: boolean }; Returns: undefined };
+      rename_section: { Args: { p_section_id: string; p_title: string }; Returns: undefined };
+      remove_section: { Args: { p_section_id: string }; Returns: undefined };
+      set_display_name: { Args: { p_name: string }; Returns: undefined };
+      waiting_for_me: {
+        Args: Record<PropertyKey, never>;
+        Returns: { project_id: string; section_id: string | null; kind: "suggestion" | "section" | "source"; waiting: number }[];
       };
       add_section: { Args: { p_project_id: string; p_title: string }; Returns: string };
       move_section: { Args: { p_section_id: string; p_position: number }; Returns: undefined };

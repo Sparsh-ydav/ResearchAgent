@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { STIX_Two_Text, Schibsted_Grotesk } from "next/font/google";
+import { publicEnv } from "@/lib/env";
 import "./globals.css";
 
 // STIX Two was drawn for scientific publishing. Both fonts are downloaded at build time and served
@@ -8,6 +9,7 @@ const display = STIX_Two_Text({ subsets: ["latin"], style: ["normal", "italic"],
 const text = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-schibsted" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(publicEnv.siteUrl()),
   title: { default: "ResearchMate", template: "%s · ResearchMate" },
   description: "Defend every word. One research paper, shared by a professor and a student.",
 };

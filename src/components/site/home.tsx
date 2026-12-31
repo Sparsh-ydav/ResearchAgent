@@ -134,8 +134,6 @@ const LOG = [
 ];
 const FORGED = { row: 1, detail: "someone-else@example.edu", hash: "14c37286963b3b7eb8f79921ac66086e5cd8a5c18817a3ea8ff835f6c32e13b4" };
 
-const IN_THE_WORKS = ["live drafting", "comments in the margin", "AI edits a professor must approve", "version history", "the viva package"];
-
 /* ---------------------------------------------------------------- figure */
 
 const drawn = new Map<number, Dots>();
@@ -362,8 +360,8 @@ export default function HomePage({
           </h2>
           <div className="record-note">
             <p className="text-xl leading-normal">
-              Creating a project, inviting, joining and changing a setting are each logged once, with a fingerprint made from the
-              entry and the one before it. Edit an entry later and its fingerprint no longer matches.
+              Every invite, edit, comment, review and decision is logged once, with a fingerprint made from the entry and the one
+              before it. Change an entry later and its fingerprint no longer matches.
             </p>
             <label className="mt-6 inline-flex min-h-14 cursor-pointer items-center gap-3 bg-ground px-5 text-lg font-bold text-ink">
               <input type="checkbox" className="size-6 accent-ink" checked={forged} onChange={(e) => setForged(e.target.checked)} />
@@ -411,7 +409,14 @@ export default function HomePage({
           <div className="last-note">
             <p className="font-display text-3xl leading-tight">Name the project, set a deadline, send your student the link.</p>
             <WaysIn start={startHref} guest={guestHref} className="mt-6" />
-            <p className="mt-6 text-base leading-normal">Still in draft: {IN_THE_WORKS.join(", ")}.</p>
+            <p className="mt-6 text-base leading-normal">
+              Write together, comment in the margin, decide on every AI edit, and leave with a viva package that proves it.
+            </p>
+            <p className="mt-6 text-base">
+              <a href="/privacy" className="underline underline-offset-4">
+                What we store about you
+              </a>
+            </p>
           </div>
         </section>
       </main>

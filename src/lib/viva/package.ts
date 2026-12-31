@@ -2,7 +2,7 @@ import { strToU8, zipSync, type Zippable } from "fflate";
 import { formatDateTime } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/sections";
 import { paperPdf, vivaPdf } from "./document";
-import { CHAIN_JSON, PACKAGE_PDF, chainHeadline } from "./names";
+import { CHAIN_JSON, PACKAGE_PDF, chainHeadline, textHeadline } from "./names";
 import { limitDepth } from "./paper";
 import { KIND_LABELS, hashedTime, lookups, sentence, versionReason } from "./text";
 import type { ChainResult, VivaData } from "./types";
@@ -31,6 +31,7 @@ export function chainResult(data: VivaData): ChainResult {
     entries: data.chain.entries,
     latest_hash: data.chain.latest_hash,
     problems: data.chain.problems,
+    text_problems: data.text_problems ?? [],
   };
 }
 
@@ -77,6 +78,7 @@ function readme(data: VivaData): string {
 Generated:       ${formatDateTime(data.generated_at)}
 Project id:      ${data.project.id}
 Activity log:    ${data.chain.entries} entries. ${chainHeadline(data.chain)}
+Text:            ${textHeadline(data.text_problems ?? [])}
 Latest hash:     ${data.chain.latest_hash}
 
 
@@ -143,7 +145,7 @@ export function dataFiles(data: VivaData): Record<string, string> {
     "data/sources.json": json(data.sources),
     "data/sources.csv": csv(
       data.sources.map((s) => ({ ...s, added_by: names.person(s.uploaded_by), added_at: s.created_at, reviewed_by: s.reviewed_by && names.person(s.reviewed_by) })),
-      ["id", "kind", "title", "authors", "year", "link", "added_by", "added_at", "status", "review_note", "reviewed_by", "reviewed_at"],
+      ["id", "kind", "title", "authors", "year", "link", "added_by", "added_at", "status", "review_note", "reviewed_by", "reviewed_at", "withdrawn_at"],
     ),
     "data/versions.json": json(versions),
     "data/versions.csv": csv(

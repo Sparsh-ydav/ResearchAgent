@@ -71,12 +71,20 @@ export function sentence(entry: LogEntry, names: Lookups): string {
     }
     case "invite.created":
       return `${who} invited ${String(p.email ?? "someone")}.`;
+    case "invite.cancelled":
+      return `${who} cancelled the invite to ${String(p.email ?? "someone")}.`;
+    case "member.renamed":
+      return `${quote(p.from)} changed their name to ${quote(p.to)}.`;
     case "member.joined":
       return `${who} joined as ${p.role === "professor" ? "professor" : "student"}.`;
     case "section.defaults_added":
       return `The standard sections were added: ${Array.isArray(p.titles) ? p.titles.map(String).join(", ") : "none"}.`;
     case "section.added":
       return `${who} added the section ${quote(p.title)}.`;
+    case "section.renamed":
+      return `${who} renamed the section ${quote(p.from)} to ${quote(p.to)}.`;
+    case "section.removed":
+      return `${who} removed the empty section ${quote(p.title)}.`;
     case "section.moved":
       return `${who} moved ${quote(p.title)} from place ${String(p.from)} to ${String(p.to)}.`;
     case "section.edited":
@@ -87,6 +95,12 @@ export function sentence(entry: LogEntry, names: Lookups): string {
         : `${who} changed ${quote(p.title)} from ${status(p.from)} to ${status(p.to)}${words}.`;
     case "source.added":
       return `${who} added the source ${quote(p.title)}.`;
+    case "source.edited":
+      return `${who} corrected the source ${quote(isObject(p.from) ? p.from.title : "")}${isObject(p.to) && isObject(p.from) && p.to.title !== p.from.title ? `, now ${quote(p.to.title)}` : ""}.`;
+    case "source.withdrawn":
+      return `${who} withdrew the source ${quote(p.title)}.`;
+    case "source.put_back":
+      return `${who} put back the source ${quote(p.title)}.`;
     case "source.reviewed":
       return `${who} marked the source ${quote(p.title)} as ${SOURCE_STATUS_LABELS[p.to as SourceStatus]?.toLowerCase() ?? String(p.to)}.${note}`;
     case "comment.thread_opened":

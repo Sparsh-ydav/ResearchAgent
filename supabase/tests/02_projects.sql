@@ -35,8 +35,7 @@ select results_eq(
   $$ select payload from public.activity_log where project_id = tests.id('p') and event_type = 'project.updated' $$,
   $$ values ('{"title": {"from": "Project p", "to": "Renamed"}}'::jsonb) $$, 'and the change is logged');
 select throws_ok($$ update public.projects set created_by = tests.id('student') where id = tests.id('p') $$, '42501', null, 'nobody can change who created it');
-update public.users set display_name = 'Hijacked' where id = tests.id('student');
-select isnt((select display_name from public.users where id = tests.id('student')), 'Hijacked', 'nobody can rename someone else');
+select throws_ok($$ update public.users set display_name = 'Hijacked' where id = tests.id('student') $$, '42501', null, 'nobody can rename someone else');
 
 -- ---- invites
 select tests.sign_in('student');

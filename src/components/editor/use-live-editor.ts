@@ -4,16 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { Editor, Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { collab } from "prosemirror-collab";
+import { cleanSlice, fits, flattenTables } from "@/lib/sync/fits";
 import { textInSteps } from "@/lib/sync/lost";
 import { lostStore } from "@/lib/sync/lost-store";
 import { openPending, openState, redo, type Opening } from "@/lib/sync/open";
 import { PaperError, paperExtensions, parseDoc } from "@/lib/sync/schema";
-import { SyncSession, type SessionOptions, type SyncStatus } from "@/lib/sync/session";
+import { SyncSession, within, type SessionOptions, type SyncStatus } from "@/lib/sync/session";
 import { claimTab, finishInBackground, pendingStore, type Claim } from "@/lib/sync/tabs";
 import { notes, type NoteRef } from "./notes";
-
-/** Keeps one section well inside the 2 MB that save_section_steps() accepts. */
-const MAX_LENGTH = 500_000;
 
 type Options = Pick<SessionOptions, "fetchPage" | "save"> & {
   sectionId: string;
@@ -43,8 +41,7 @@ function guard(canEdit: boolean, onTooLong: () => void) {
     filterTransaction(tr, state) {
       if (!tr.docChanged || tr.getMeta("rebased") !== undefined || tr.getMeta("restored")) return true;
       if (!canEdit) return false;
-      const size = tr.doc.content.size;
-      if (size <= MAX_LENGTH || size <= state.doc.content.size) return true;
+      if (fits(tr, state.doc)) return true;
       onTooLong();
       return false;
     },
@@ -65,13 +62,15 @@ export function useLiveEditor(options: Options): LiveEditor {
     let leave = () => {};
     const { fetchPage, save, content, version, attributes } = latest.current;
     // Straight to the browser's storage: edits are still sent after this page is left.
-    const onLost = lostStore(userId, sectionId).add;
+    const lost = lostStore(userId, sectionId);
+    const onLost = (text: string) => lost.add(text);
+    const onRemoved = (text: string) => lost.add(text, true);
 
     /** Rebuilds what a closed tab left behind, waiting for the server if need be. Null if unreadable. */
     async function reopen(pending: NonNullable<Claim["pending"]>, keep: SessionOptions["keep"]): Promise<Opening | null> {
       for (let wait = 1000; !left; wait = Math.min(wait * 2, 15_000)) {
         try {
-          return await openPending({ content, version }, pending, fetchPage);
+          return await within(openPending({ content, version }, pending, fetchPage));
         } catch (error) {
           if (error instanceof PaperError) {
             onLost(textInSteps(pending.steps));
@@ -101,7 +100,13 @@ export function useLiveEditor(options: Options): LiveEditor {
         content: doc.toJSON(),
         // Readers get a cursor too, or they couldn't select text with the keyboard. guard() keeps the text as it is.
         editable: true,
-        editorProps: { attributes, scrollThreshold, scrollMargin },
+        editorProps: {
+          attributes,
+          scrollThreshold,
+          scrollMargin,
+          transformPastedHTML: flattenTables,
+          transformPasted: (slice, view) => cleanSlice(slice, view.state.schema),
+        },
       });
       if (steps.length) editor.view.dispatch(redo(editor.state, steps));
       return editor;
@@ -113,7 +118,7 @@ export function useLiveEditor(options: Options): LiveEditor {
       const opening = await reopen(pending, keep);
       if (!opening) return release();
       const state = openState(opening);
-      const session = new SyncSession({ host: { state: () => state, dispatch: () => {} }, fetchPage, save, keep, onLost });
+      const session = new SyncSession({ host: { state: () => state, dispatch: () => {} }, fetchPage, save, keep, onLost, onRemoved });
       finishInBackground(sectionId, session, release);
     }
 
@@ -148,6 +153,7 @@ export function useLiveEditor(options: Options): LiveEditor {
         save,
         keep,
         onLost,
+        onRemoved,
         onStatus: (status) => {
           if (status.broken && editor.isEditable) editor.setEditable(false);
           setLive((now) => ({ ...now, status }));
@@ -158,10 +164,15 @@ export function useLiveEditor(options: Options): LiveEditor {
       });
 
       const catchUp = () => session.catchUp();
-      const onVisibility = () => (document.hidden ? session.keepNow() : session.catchUp());
+      const onVisibility = () => {
+        if (!document.hidden) return session.catchUp();
+        session.keepNow();
+        void session.flush(); // a closing tab is hidden first, and this may be its last chance to send
+      };
       const onPageHide = () => session.keepNow();
       const onBeforeUnload = (event: BeforeUnloadEvent) => {
-        if (!session.keepNow()) event.preventDefault();
+        // Leaving would strand these edits in this browser, or lose them.
+        if (!session.keepNow() || (session.failing && session.pending())) event.preventDefault();
       };
       window.addEventListener("online", catchUp);
       window.addEventListener("pagehide", onPageHide);

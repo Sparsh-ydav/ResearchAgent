@@ -7,7 +7,7 @@ import { titleSize } from "@/components/sheet";
 import { WordDiff } from "@/components/word-diff";
 import { formatDateTime } from "@/lib/format";
 import { memberLabel, memberName } from "@/lib/sections";
-import { getUser } from "@/lib/supabase/server";
+import { getUser, rows } from "@/lib/supabase/server";
 import { parseDoc } from "@/lib/sync/schema";
 import { diffRows, plainText, readsLike, reasonLabel } from "@/lib/versions";
 import { LiveVersions } from "./live-versions";
@@ -36,7 +36,7 @@ export default async function VersionsPage({ params, searchParams }: Props) {
   if (!user) redirect("/login");
 
   // RLS returns nothing for non-members, so they get the same 404 as a missing section.
-  const [{ data: section }, { data: members }, { data: versions }] = await Promise.all([
+  const [sectionRow, memberRows, versionRows] = await Promise.all([
     supabase.from("sections").select("title, content").eq("id", sectionId).eq("project_id", id).maybeSingle(),
     supabase.from("project_members").select("role, user_id, users(display_name, email)").eq("project_id", id),
     supabase
@@ -45,6 +45,7 @@ export default async function VersionsPage({ params, searchParams }: Props) {
       .eq("section_id", sectionId)
       .order("number", { ascending: false }),
   ]);
+  const [section, members, versions] = [rows(sectionRow), rows(memberRows), rows(versionRows)];
   if (!section) notFound();
 
   const here = `/projects/${id}/paper/${sectionId}`;
@@ -59,7 +60,7 @@ export default async function VersionsPage({ params, searchParams }: Props) {
   const mode = against === "previous" || against === "current" ? against : null;
 
   const contentOf = async (versionId: string) =>
-    read((await supabase.from("section_versions").select("content").eq("id", versionId).maybeSingle()).data?.content);
+    read(rows(await supabase.from("section_versions").select("content").eq("id", versionId).maybeSingle())?.content);
   const [doc, previousDoc] = await Promise.all([chosen && contentOf(chosen.id), mode === "previous" && previous ? contentOf(previous.id) : null]);
   const current = read(section.content);
 

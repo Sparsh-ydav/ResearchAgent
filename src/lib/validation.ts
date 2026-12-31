@@ -30,7 +30,7 @@ export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; errors: FieldErrors<T> };
 
 /** Validates project fields from a form. Mirrors the DB constraints so users get field-level errors. */
-export function parseProjectInput(form: { get(name: string): unknown }, today = new Date()): ParseResult<ProjectInput> {
+export function parseProjectInput(form: { get(name: string): unknown }, today = new Date(), unchanged = ""): ParseResult<ProjectInput> {
   const errors: FieldErrors<ProjectInput> = {};
   const str = (k: string) => {
     const v = form.get(k);
@@ -49,7 +49,7 @@ export function parseProjectInput(form: { get(name: string): unknown }, today = 
   if (rawDeadline) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDeadline) || Number.isNaN(Date.parse(`${rawDeadline}T00:00:00Z`))) {
       errors.deadline = "Enter a valid date.";
-    } else if (rawDeadline < today.toISOString().slice(0, 10)) {
+    } else if (rawDeadline < today.toISOString().slice(0, 10) && rawDeadline !== unchanged) {
       errors.deadline = "Deadline can't be in the past.";
     } else {
       deadline = rawDeadline;

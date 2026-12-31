@@ -20,3 +20,8 @@ export function chainDetail({ problems, entries }: Pick<ChainResult, "problems" 
     ? "At least one entry was changed, removed or put out of order after it was written."
     : `All ${entries.toLocaleString("en-GB")} entries were checked. Each hash matches its entry and the one before it.`;
 }
+
+export function textHeadline(problems: string[]): string {
+  const n = problems.length;
+  return n ? `${n} ${n === 1 ? "text doesn’t" : "texts don’t"} match the recorded edits.` : "Every text matches its recorded edits.";
+}
