@@ -59,6 +59,14 @@ const KNOWN = [
   "put this source back before changing it",
   "only a section that has never been written in can be removed",
   "a name must be 1 to 120 characters",
+  "that profile text is too long",
+  "only a professor on this project can delete it",
+  "only a professor on this project can restore it",
+  "only a deleted project that nobody else has worked in can be removed for good",
+  "only a professor can remove someone",
+  "a project needs its professor: delete the project instead",
+  "you supervise a project that others have worked in: delete it first",
+  "a word goal must be 1 to 100,000 words",
 ];
 
 export function friendlyDbError(err: { message?: string } | null | undefined, fallback = "Something went wrong. Please try again."): string {

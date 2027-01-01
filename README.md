@@ -35,6 +35,19 @@ Every large figure drifts and makes room for the mouse, and the small ones on th
 
 The type is STIX Two Text, drawn for scientific publishing, with Schibsted Grotesk for reading. Both are served from the app.
 
+### Public pages
+
+These open for everyone, signed in or not, and don't need Supabase. Every page of the site links to them from its footer.
+
+| Page | What it does |
+|------|--------------|
+| `/help` | The guide for students, for professors and for everyone, with a contents list |
+| `/about` | What the site is for, how the record works, and what it doesn't prove |
+| `/privacy` | What is stored, where, for how long, and who can see it |
+| `/terms` | The rules for using the site |
+
+Their shared frame is `public-page.tsx`, and their rules are in `pages.css`, both in the kit. `/help` names buttons and labels as the app prints them, so change them together. `/privacy` has to change whenever something new is stored or sent elsewhere.
+
 ## Workspace
 
 A project's page lists every section of the paper with its status, word count, last edit and who is viewing it. New projects start with eight standard sections. Any member can add sections, and move them with the buttons beside each one.
@@ -307,7 +320,7 @@ erDiagram
 ## Project layout
 
 ```
-src/app/                Next.js routes (login, auth/confirm, projects, invite)
+src/app/                Next.js routes (login, auth/confirm, projects, invite, help, about, privacy, terms)
 src/components/         shared UI, the figure kit and the editor
 src/lib/                env, Supabase clients, validation, DB types
 src/lib/ai/             the request to the AI model, and checks on its answer

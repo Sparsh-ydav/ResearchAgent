@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { aiConfigured } from "@/lib/ai/suggest";
 import { SectionWorkspace } from "@/components/editor/section-workspace";
-import { titleSize } from "@/components/sheet";
+import { ProjectNav } from "@/components/project-nav";
+import { countUnread } from "@/lib/comments";
 import { memberName } from "@/lib/sections";
 import { getUser, rows } from "@/lib/supabase/server";
 
@@ -27,38 +27,47 @@ export default async function SectionPage({ params }: Params) {
   if (!user) redirect("/login");
 
   // RLS returns nothing for non-members, so they get the same 404 as a missing section.
-  const [projectRow, sectionRow, memberRows] = await Promise.all([
+  const [projectRow, sectionRow, sectionRows, memberRows, { data: unread }, { data: waiting }] = await Promise.all([
     supabase.from("projects").select("title").eq("id", id).maybeSingle(),
     supabase
       .from("sections")
-      .select("id, title, status, version, content, word_count, last_edited_at, last_edited_by")
+      .select("id, version, content")
       .eq("id", sectionId)
       .eq("project_id", id)
       .maybeSingle(),
+    supabase
+      .from("sections")
+      .select("id, title, status, word_count, word_goal, last_edited_at, last_edited_by")
+      .eq("project_id", id)
+      .order("position"),
     supabase.from("project_members").select("role, user_id, users(display_name, email)").eq("project_id", id),
+    supabase.rpc("unread_comments"),
+    supabase.rpc("waiting_for_me"),
   ]);
-  const [project, section, members] = [rows(projectRow), rows(sectionRow), rows(memberRows)];
-  if (!project || !section) notFound();
+  const [project, section, sections, members] = [rows(projectRow), rows(sectionRow), rows(sectionRows), rows(memberRows)];
+  if (!project || !section || !sections?.some((s) => s.id === sectionId)) notFound();
+  const isProfessor = members?.find((m) => m.user_id === user.id)?.role !== "student";
 
   const access = !aiConfigured() ? "unavailable" : user.is_anonymous ? "guest" : "ready";
 
   return (
     <>
-      <div className="px-(--edge) pb-8 pt-6">
-        <Link href={`/projects/${id}`} className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4 [overflow-wrap:anywhere] hover:text-blue">
-          {project.title}
-        </Link>
-        <h1 className="giant workspace-title mt-3" data-long={titleSize(section.title)}>
-          {section.title}
-        </h1>
-      </div>
+      <ProjectNav
+        projectId={id}
+        isProfessor={isProfessor}
+        current="paper"
+        sourcesWaiting={waiting?.find((w) => w.project_id === id && w.kind === "source")?.waiting ?? 0}
+      />
       <SectionWorkspace
         key={section.id}
         projectId={id}
+        projectTitle={project.title}
         section={section}
+        sections={sections}
+        unread={countUnread(unread ?? [], "section_id")}
         members={(members ?? []).map((m) => ({ user_id: m.user_id, name: memberName(m.users) }))}
         userId={user.id}
-        isProfessor={members?.find((m) => m.user_id === user.id)?.role !== "student"}
+        isProfessor={isProfessor}
         access={access}
       />
     </>

@@ -31,3 +31,14 @@ export function confirmDestination(next: string | null | undefined, siteUrl: str
   if (path.startsWith("/auth/confirm")) path = safeNextPath(new URL(path, siteUrl).searchParams.get("next"), siteUrl);
   return path.startsWith("/auth/") ? "/projects" : path;
 }
+
+/** The page someone was on, from the Referer header. Only pages worth coming back to. */
+export function cameFrom(referer: string | null, siteUrl: string): string | null {
+  const path = referer && safeNextPath(referer, siteUrl, "");
+  return path && /^\/(projects|people|account|invite)(\/|\?|$)/.test(path) ? path : null;
+}
+
+/** Where the link in a sign-in email leads when the page that asked for it is still open and waiting. */
+export function backToOpenPage(path: string): string {
+  return `/login/done?next=${encodeURIComponent(path)}`;
+}

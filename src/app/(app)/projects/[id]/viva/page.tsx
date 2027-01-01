@@ -1,34 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { getUser, rows } from "@/lib/supabase/server";
+import { notFound } from "next/navigation";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
-import { FigureImage } from "@/components/site/cursor-figure";
-import { figureForId } from "@/components/site/figures";
+import { LiveRefresh } from "../live-refresh";
+import { openProject } from "../open-project";
+import { ProjectHead } from "../project-head";
 import { GeneratePackage } from "./generate-package";
 
 export const metadata: Metadata = { title: "Viva package" };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export default async function VivaPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  if (!UUID.test(id)) notFound();
-
-  const { supabase, user } = await getUser();
-  if (!user) redirect("/login");
-
+  const open = await openProject(params);
+  const { project, isProfessor } = open;
   // Students get the same 404 as people outside the project.
-  const member = rows(
-    await supabase
-      .from("project_members")
-      .select("role, projects(id, title, citation_style)")
-      .eq("project_id", id)
-      .eq("user_id", user.id)
-      .maybeSingle(),
-  );
-  const project = member?.projects;
-  if (member?.role !== "professor" || !project) notFound();
+  if (!isProfessor) notFound();
 
   const contents = [
     ["The paper", `Every section as it stands now, with approved sources as its reference list in ${CITATION_STYLE_LABELS[project.citation_style]}.`],
@@ -41,19 +25,12 @@ export default async function VivaPage({ params }: { params: Promise<{ id: strin
 
   return (
     <>
-      <div className="sheet">
-        <FigureImage {...figureForId(project.id)} size="large" className="sheet-figure" />
-        <Link href={`/projects/${project.id}`} className="btn-secondary mb-5 w-fit bg-ground pr-3">
-          Back to the project
-        </Link>
-        <h1 className="giant sheet-title">Viva package</h1>
-        <div className="sheet-work">
-          <p className="max-w-[56ch] text-xl leading-normal [overflow-wrap:anywhere]">{project.title}</p>
-          <p className="mt-4 max-w-[52ch]">The whole history of this paper in one PDF, and in a ZIP that also has the records as data. It is made only from what the project has stored.</p>
-        </div>
-      </div>
+      <LiveRefresh projectId={project.id} on={[]} />
+      <ProjectHead open={open} current="viva" title="Viva package">
+        <p className="mt-2 max-w-[52ch]">The whole history of this paper in one PDF, and in a ZIP that also has the records as data. It is made only from what the project has stored.</p>
+      </ProjectHead>
 
-      <div className="grow bg-stock px-(--edge) py-14">
+      <div className="grow bg-stock px-(--edge) pb-20 pt-12">
         <div className="grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-[1.35fr_1fr]">
           <section aria-labelledby="generate-heading" className="part min-w-0">
             <h2 id="generate-heading" className="part-title">

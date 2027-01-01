@@ -1,0 +1,99 @@
+/* ResearchMate: the whole paper in one place, and how it prints. Same rules as site.css. */
+@layer components {
+  .reading-cover { padding-bottom: 48px; }
+  .reading-people { display: flex; flex-wrap: wrap; gap: 16px 48px; }
+  .reading-people dd { display: flex; flex-wrap: wrap; gap: 4px 20px; overflow-wrap: anywhere; }
+  .reading-people a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; text-underline-offset: 4px; }
+  .reading-people a:hover { text-decoration: underline; }
+  .reading-downloads { margin-top: 24px; }
+
+  .reading-page { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 0 clamp(32px, 5vw, 88px); align-items: start; background: var(--color-stock); padding: 56px var(--edge) 96px; }
+
+  /* ---- contents: one row of dots per section, as long as its text */
+  .reading-contents { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; margin: -24px -8px 0; padding: 24px 8px; }
+  .reading-contents-title { border-top: 3px solid; padding-block: 10px; font-weight: 700; }
+  .reading-contents li { border-top: 1px solid; }
+  .reading-contents a { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: baseline; min-height: 44px; padding-block: 9px 8px; font-size: 16px; line-height: 1.3; }
+  .reading-contents a:hover { color: var(--color-blue); }
+  .reading-contents a:focus-visible { outline-offset: -3px; }
+  .reading-contents-number { font-variant-numeric: tabular-nums; }
+  .reading-contents-name { display: block; overflow-wrap: anywhere; }
+  .reading-contents-empty { display: block; }
+  .reading-contents [aria-current] .reading-contents-name { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+  .reading-dots { display: block; height: 9px; margin-top: 7px; max-width: 100%; background: radial-gradient(circle, currentColor 3.4px, transparent 3.9px) 0 0 / 9px 9px; }
+  .reading-contents-key { border-top: 1px solid; padding-top: 10px; font-size: 16px; }
+
+  /* ---- the paper, with each section's state in the margin */
+  .reading-section { display: grid; grid-template-columns: minmax(0, 43rem) 190px; grid-template-areas: "title facts" "body facts"; grid-template-rows: auto 1fr; gap: 0 clamp(24px, 4vw, 72px); scroll-margin-top: 20px; }
+  .reading-section + .reading-section { margin-top: 72px; }
+  .reading-title { grid-area: title; font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; border-top: 3px solid; padding-top: 14px; margin-bottom: 22px; overflow-wrap: anywhere; }
+  .reading-number { margin-right: 0.2em; }
+  .reading-facts { grid-area: facts; display: grid; align-content: start; justify-items: start; border-top: 1px solid; padding-top: 14px; font-size: 16px; line-height: 1.5; }
+  .reading-body { grid-area: body; max-width: 43rem; min-width: 0; }
+  .reading .manuscript { max-width: none; hanging-punctuation: first; text-wrap: pretty; }
+  .reading .manuscript :is(p, h3, h4, li) { unicode-bidi: plaintext; }
+  .reading .manuscript :is(h3, h4) { font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; margin-top: 1.4em; }
+  .reading .manuscript > :is(h3, h4):first-child { margin-top: 0; }
+  .reading .manuscript h3 { font-size: 28px; }
+  .reading .manuscript h4 { font-size: 23px; }
+  .reading-none { font-family: var(--font-display); font-size: 21px; font-style: italic; }
+
+  .reading-references { font-family: var(--font-display); font-size: 20px; line-height: 1.5; overflow-wrap: anywhere; }
+  .manuscript + .reading-references { margin-top: 1.4em; }
+  .reading-references li + li { margin-top: 0.6em; }
+  .reading-references li { padding-left: 2em; text-indent: -2em; }
+  .reading-references[data-numbered] li { padding: 0; text-indent: 0; display: grid; grid-template-columns: 2.4em minmax(0, 1fr); }
+  .reading-references a { color: var(--color-blue); text-decoration: underline; text-underline-offset: 3px; }
+  .reading-note { margin-top: 24px; font-size: 16px; line-height: 1.5; max-width: 62ch; }
+
+  @media (width < 1200px) {
+    .reading-section { grid-template-columns: minmax(0, 43rem); grid-template-areas: "title" "facts" "body"; grid-template-rows: none; }
+    .reading-title { margin-bottom: 8px; }
+    .reading-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; border: 0; padding: 0; margin-bottom: 14px; }
+  }
+  @media (width < 1024px) {
+    .reading-page { grid-template-columns: minmax(0, 1fr); padding-top: 36px; }
+    .reading-contents { position: static; max-height: none; margin: 0 0 56px; padding: 0; }
+    .reading-title { font-size: 34px; }
+    .reading-section + .reading-section { margin-top: 56px; }
+    .reading .manuscript h3 { font-size: 25px; }
+    .reading .manuscript h4 { font-size: 21px; }
+    .reading-none, .reading-references { font-size: 19px; }
+  }
+}
+
+/* ---- on paper: the title page with the contents, then the text. Outside the layer, to win over the screen's rules. */
+@media print {
+  @page { size: A4; margin: 24mm 22mm 22mm; @bottom-center { content: counter(page); font: 10pt "Times New Roman", serif; } }
+
+  html, body, .site:has(.reading) { background: #fff; }
+  .site:has(.reading) { display: block; }
+  .site:has(.reading) > :not(main), .site:has(.reading) main > :not(.reading) { display: none; }
+  .reading .project-nav, .reading .sheet-figure, .reading-downloads, .reading-hint, .reading-facts, .reading-dots, .reading-contents-key, .reading-people svg { display: none; }
+
+  .site .reading { font-size: 11pt; color: #000; }
+  .reading .reading-cover { padding: 0; overflow: visible; }
+  .reading .sheet-title { font-size: 30pt; line-height: 1.05; letter-spacing: -0.02em; max-width: none; -webkit-text-stroke: 0; }
+  .reading .sheet-work { max-width: none; margin-top: 8mm; padding: 5mm 0 0; }
+  .reading-people a { min-height: 0; }
+  .reading .reading-page { display: block; padding: 0; }
+  .reading .reading-contents { position: static; max-height: none; overflow: visible; margin: 12mm 0 0; padding: 0; break-after: page; }
+  .reading-contents a { min-height: 0; padding-block: 1.6mm; font-size: 11pt; }
+  .reading-contents li { break-inside: avoid; }
+  .reading-contents [aria-current] .reading-contents-name { font-weight: inherit; text-decoration: none; }
+  .reading-contents-empty { font-style: italic; }
+
+  .reading .reading-section { display: block; }
+  .reading .reading-section + .reading-section { margin-top: 11mm; }
+  .reading .reading-title { font-size: 19pt; margin-bottom: 4mm; padding-top: 3mm; border-top-width: 1.5pt; break-after: avoid; break-inside: avoid; }
+  .reading .reading-body { max-width: none; }
+  .reading .manuscript { font-size: 11.5pt; line-height: 1.5; }
+  .reading .manuscript h3 { font-size: 14.5pt; }
+  .reading .manuscript h4 { font-size: 12.5pt; }
+  .reading .manuscript :is(h3, h4) { break-after: avoid; }
+  .reading :is(p, li) { orphans: 2; widows: 2; }
+  .reading :is(.manuscript, .reading-references) a { color: inherit; }
+  .reading-none, .reading-references { font-size: 11.5pt; }
+  .reading-references li { break-inside: avoid; }
+  .reading-note { font-size: 9pt; }
+}

@@ -29,10 +29,13 @@ export function VersionControls({ sectionId, path, canSave, session }: Props) {
   }
 
   return (
-    <section aria-labelledby="versions-heading" className="border-t-[3px] border-ink pt-3">
+    <section aria-labelledby="versions-heading">
       <h2 id="versions-heading" className="font-bold">
         Versions
       </h2>
+      <p className="text-base">
+        {canSave ? "Save one before a big change, and you can compare it or go back to it." : "Earlier states of this section, to read and compare."}
+      </p>
       <div className="flex flex-wrap gap-x-6">
         {canSave && (
           <button type="button" className="btn-secondary" aria-disabled={pending || !session} onClick={save}>

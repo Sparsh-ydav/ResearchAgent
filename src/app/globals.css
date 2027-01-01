@@ -1,5 +1,10 @@
 @import "tailwindcss";
 @import "../components/site/site.css";
+@import "../components/site/writing.css";
+@import "../components/site/writing-tools.css";
+@import "../components/site/people.css";
+@import "../components/site/projects.css";
+@import "../components/site/pages.css";
 
 :root { color-scheme: light; }
 body { @apply bg-ground text-ink font-sans text-lg antialiased; }

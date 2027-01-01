@@ -1,20 +1,23 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { getUser, rows } from "@/lib/supabase/server";
+import { rows } from "@/lib/supabase/server";
 import type { SourceStatus } from "@/lib/database.types";
+import { everyRow } from "@/lib/comments";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { memberName } from "@/lib/sections";
 import { SOURCE_STATUS_LABELS, safeHref } from "@/lib/sources";
-import { FigureImage } from "@/components/site/cursor-figure";
-import { figureForId } from "@/components/site/figures";
+import { FilterForm } from "../../filter-form";
+import { LiveRefresh } from "../live-refresh";
+import { openProject } from "../open-project";
+import { ProjectHead } from "../project-head";
+import { AddPanel } from "./add-panel";
 import { AddSourceForm } from "./add-source-form";
-import { LiveSources } from "./live-sources";
 import { CorrectSource } from "./correct-source";
 import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Sources" };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** With this many or fewer, the list is quicker to read than to search. */
+const FEW = 6;
 
 /** Colour marks the data; the words beside it carry the meaning. */
 const DOT: Record<SourceStatus, string> = {
@@ -27,74 +30,87 @@ function Dot({ status }: { status: SourceStatus }) {
   return <span aria-hidden="true" className={`inline-block size-3.5 shrink-0 rounded-full ${DOT[status]}`} />;
 }
 
-export default async function SourcesPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  if (!UUID.test(id)) notFound();
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
+const SHOWN = ["all", "pending", "approved", "questioned", "withdrawn"] as const;
 
-  const { supabase, user } = await getUser();
-  if (!user) redirect("/login");
+export default async function SourcesPage({ params, searchParams }: Props) {
+  const open = await openProject(params);
+  const { supabase, user, project, members, isProfessor } = open;
+  const query = await searchParams;
+  const one = (name: string) => [query[name]].flat()[0] ?? "";
 
-  // RLS returns nothing for non-members, so they get the same 404 as a missing project.
-  const project = rows(await supabase.from("projects").select("id, title").eq("id", id).maybeSingle());
-  if (!project) notFound();
+  const all = await everyRow((from, to) =>
+    supabase.from("sources").select("*").eq("project_id", project.id).order("created_at", { ascending: false }).order("id").range(from, to),
+  );
+  if (!all) return rows({ data: null, error: { message: "the sources could not be loaded" } });
 
-  const [memberRows, sourceRows] = await Promise.all([
-    supabase.from("project_members").select("role, user_id, users(display_name, email)").eq("project_id", project.id),
-    supabase.from("sources").select("*").eq("project_id", project.id).order("created_at", { ascending: false }),
-  ]);
-  const [members, sources] = [rows(memberRows), rows(sourceRows)];
-
-  const isProfessor = members?.find((m) => m.user_id === user.id)?.role === "professor";
-  const nameOf = (userId: string | null) => {
-    const person = members?.find((m) => m.user_id === userId)?.users;
-    return person?.display_name || person?.email || "a former member";
+  const gone = [...new Set(all.flatMap((s) => [s.uploaded_by, s.reviewed_by, s.withdrawn_by]))].filter((id): id is string => !!id && !members.some((m) => m.id === id));
+  const former = gone.length ? (rows(await supabase.from("users").select("id, display_name, email").in("id", gone)) ?? []) : [];
+  const nameOf = (id: string | null) => {
+    const person = former.find((f) => f.id === id);
+    return members.find((m) => m.id === id)?.name ?? (person ? memberName(person) : "a former member");
   };
+
+  const long = all.length > FEW;
+  const q = long ? one("q").trim().slice(0, 200) : "";
+  const status = (long && SHOWN.find((s) => s === one("status"))) || "all";
+  const isShown = (s: (typeof all)[number]) =>
+    (status === "all" || (status === "withdrawn" ? !!s.withdrawn_at : s.status === status && !s.withdrawn_at)) &&
+    q.toLowerCase().split(/\s+/).every((word) => `${s.title} ${s.authors} ${s.year ?? ""} ${s.link ?? ""}`.toLowerCase().includes(word));
+  const sources = all.filter(isShown);
+  const count = (s: SourceStatus) => all.filter((x) => x.status === s && !x.withdrawn_at).length;
 
   return (
     <>
-      <LiveSources projectId={project.id} />
-      <div className="sheet">
-        <FigureImage {...figureForId(project.id)} size="large" className="sheet-figure" />
-        <Link href={`/projects/${project.id}`} className="btn-secondary mb-5 w-fit bg-ground pr-3">
-          Back to the project
-        </Link>
-        <h1 className="giant sheet-title">Sources</h1>
-        <div className="sheet-work">
-          <p className="max-w-[56ch] text-xl leading-normal [overflow-wrap:anywhere]">{project.title}</p>
-          {!!sources?.length && (
-            <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
-              {(["pending", "approved", "questioned"] as const).map((status) => (
-                <div key={status} className="flex flex-col-reverse justify-end">
-                  <dt className="flex items-center gap-2">
-                    <Dot status={status} />
-                    {SOURCE_STATUS_LABELS[status]}
-                  </dt>
-                  <dd className="font-display text-3xl font-bold tracking-[-0.03em]">{sources.filter((s) => s.status === status && !s.withdrawn_at).length}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-      </div>
+      <LiveRefresh projectId={project.id} on={["sources"]} />
+      <ProjectHead open={open} current="sources" title="Sources">
+        {all.length > 0 && (
+          <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-2">
+            {(["pending", "approved", "questioned"] as const).map((s) => (
+              <div key={s} className="flex flex-row-reverse items-baseline justify-end gap-2.5">
+                <dt className="flex items-center gap-2">
+                  {SOURCE_STATUS_LABELS[s]}
+                  <Dot status={s} />
+                </dt>
+                <dd className="font-display text-3xl font-bold tracking-[-0.03em]">{count(s)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </ProjectHead>
 
-      <div className="grow bg-stock px-(--edge) py-14">
-        <div className="grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-[1.35fr_1fr]">
-          <section aria-labelledby="list-heading" className="part min-w-0">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-6">
-              <h2 id="list-heading" className="part-title">
-                In this project
-              </h2>
-              <a href="#add-heading" className="btn-secondary lg:hidden">
-                Add a source
-              </a>
-            </div>
-            {!sources && (
-              <p role="alert" className="font-bold text-red-800">
-                We couldn&apos;t load the sources. Refresh to try again.
-              </p>
+      <div className="grow bg-stock px-(--edge) pb-20 pt-12">
+        <div className="sources-page">
+          {/* First for the keyboard and on a phone; beside the list on a wide screen. */}
+          <AddPanel startOpen={all.length === 0}>
+            <AddSourceForm projectId={project.id} canUpload={!user.is_anonymous} />
+          </AddPanel>
+
+          <section aria-labelledby="list-heading" className="part sources-list">
+            <h2 id="list-heading" className="part-title">
+              In this project
+            </h2>
+            {all.length === 0 && <p className="max-w-[48ch]">No sources yet. Add the first paper, book or page this project relies on.</p>}
+            {long && (
+              <FilterForm
+                label="Find a source"
+                hint="Title, author, year or address"
+                values={{ q, status }}
+                choices={[
+                  {
+                    name: "status",
+                    label: "Show",
+                    options: SHOWN.filter((s) => s !== "withdrawn" || all.some((x) => x.withdrawn_at)).map((s) => ({
+                      value: s,
+                      label: s === "all" ? "All" : s === "withdrawn" ? "Withdrawn" : SOURCE_STATUS_LABELS[s],
+                    })),
+                  },
+                ]}
+                found={sources.length === all.length ? `${all.length} sources` : `${sources.length} of ${all.length} sources`}
+              />
             )}
-            {sources?.length === 0 && <p className="max-w-[48ch]">No sources yet. Add the first paper, book or page this project relies on.</p>}
-            {!!sources?.length && (
+            {long && sources.length === 0 && <p>No source matches.</p>}
+            {sources.length > 0 && (
               <ul data-testid="sources">
                 {sources.map((s) => {
                   const href = safeHref(s.link);
@@ -141,13 +157,6 @@ export default async function SourcesPage({ params }: { params: Promise<{ id: st
                 })}
               </ul>
             )}
-          </section>
-
-          <section aria-labelledby="add-heading" className="part min-w-0">
-            <h2 id="add-heading" tabIndex={-1} className="part-title scroll-mt-6">
-              Add a source
-            </h2>
-            <AddSourceForm projectId={project.id} canUpload={!user.is_anonymous} />
           </section>
         </div>
       </div>

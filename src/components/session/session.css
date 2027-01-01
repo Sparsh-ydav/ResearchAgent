@@ -1,0 +1,25 @@
+/* Not in a layer, because this file can load before Tailwind has put its layers in order. */
+.session-dialog {
+  width: min(620px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 28px 32px 30px; overflow-y: auto;
+  border: 3px solid var(--color-ink); background: var(--color-stock); color: var(--color-ink); font-size: 18px; line-height: 1.5; overscroll-behavior: contain;
+}
+/* Light enough to see that the page and its words are still there. */
+.session-dialog::backdrop { background: color-mix(in srgb, var(--color-ground) 72%, transparent); }
+.session-title { margin-bottom: 18px; font-family: var(--font-display); font-size: clamp(34px, 5vw, 48px); font-weight: 700; line-height: 1; letter-spacing: -0.035em; text-wrap: balance; }
+.session-title:focus { outline: 0; }
+
+/* One dot for each edit that is waiting to be saved. */
+.session-dots { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.session-dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--color-ochre); }
+
+.session-strip {
+  position: fixed; z-index: 60; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 56px;
+  padding: 8px max(20px, 2.6vw); background: var(--color-ink); color: var(--color-stock); font-size: 18px; font-weight: 700;
+}
+.session-strip .btn-secondary:hover { color: var(--color-ochre); }
+.session-strip :focus-visible { outline-color: var(--color-stock); }
+
+@media (width < 640px) {
+  .session-dialog { width: 100vw; max-height: 92dvh; margin: auto 0 0; padding: 22px 20px 26px; border-width: 3px 0 0; }
+  .session-dialog .btn-primary, .session-dialog .btn-outline { width: 100%; white-space: normal; text-align: center; padding-block: 8px; }
+}

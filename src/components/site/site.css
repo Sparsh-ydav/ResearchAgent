@@ -165,23 +165,13 @@
   .workspace-title { font-size: clamp(44px, calc(var(--u) * 6), 104px); line-height: 0.9; overflow-wrap: anywhere; }
   .workspace-title[data-long="1"] { font-size: clamp(36px, calc(var(--u) * 4.2), 72px); line-height: 0.98; letter-spacing: -0.04em; }
   .workspace-title[data-long="2"] { font-size: clamp(30px, calc(var(--u) * 3), 52px); line-height: 1; letter-spacing: -0.03em; }
-  .workspace { flex-grow: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0 clamp(32px, 5vw, 96px); align-items: start; background: var(--color-stock); padding: 0 var(--edge) 96px; }
-  .workspace-text { min-width: 0; }
-  /* Beside the text and as tall as the window, with its own scroll, so any thread can sit next to its words. */
-  .workspace-side { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; margin-inline: -8px; padding: 32px 8px 50vh; }
-  .workspace-facts, .workspace-notes { display: grid; gap: 24px; }
-  .workspace-facts dl { grid-template-columns: 1fr 1.6fr; font-size: 16px; }
-  .workspace-notes { margin-top: 28px; }
-  .workspace-bar { position: sticky; top: 0; z-index: 10; margin-bottom: 32px; padding-block: 6px; background: var(--color-stock); border-bottom: 3px solid; }
-  .workspace-bar [role="toolbar"] { margin-left: -12px; }
 
   .lost-words { max-height: min(5.5rem, 16dvh); margin-block: 4px; padding-left: 10px; border-left: 3px solid var(--color-red); overflow-y: auto; font-family: var(--font-display); font-size: 17px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 
   .manuscript { max-width: 66ch; font-family: var(--font-display); font-size: 21px; line-height: 1.6; overflow-wrap: anywhere; }
-  .manuscript.ProseMirror { min-height: 50vh; padding-bottom: 20vh; }
+  .manuscript.ProseMirror { min-height: 46vh; padding-bottom: 72px; }
   /* The bar above the text shows the focus; a box around a whole page of writing would be in the way. */
   .manuscript.ProseMirror:focus-visible { outline: 0 !important; }
-  .workspace-text:has(.ProseMirror:focus-visible) .workspace-bar { border-bottom-color: var(--color-blue); }
   .manuscript > * + * { margin-top: 0.8em; }
   .manuscript :is(h2, h3) { font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; margin-top: 1.4em; }
   .manuscript > :is(h2, h3):first-child { margin-top: 0; }
@@ -238,12 +228,6 @@
     .section-moves { grid-column: 2; grid-row: 1; }
     .section-tools { grid-column: 2; grid-row: 2; align-self: start; }
     .section-tools[data-open] { grid-column: 1 / -1; grid-row: 3; }
-    .workspace { grid-template-columns: minmax(0, 1fr); }
-    .workspace-side { position: static; max-height: none; overflow: visible; margin: 0; padding: 32px 0 0; }
-    .workspace .manuscript.ProseMirror { min-height: 30vh; padding-bottom: 32px; }
-    .workspace-facts { padding-block: 20px 28px; gap: 16px; }
-    .workspace-facts dl { grid-template-columns: 1fr 1.6fr; font-size: 16px; }
-    .workspace-bar { margin-bottom: 24px; }
     .manuscript { font-size: 19px; }
   }
 

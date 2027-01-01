@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUser, rows } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/format";
+import { LoginForm } from "../../login/login-form";
 import { AcceptButton } from "./accept-button";
 import { Sheet } from "@/components/sheet";
 
@@ -32,11 +33,10 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <div className="space-y-4">
         <p>
           <strong>{invite.invited_by}</strong> has invited <strong>{invite.email}</strong> to join{" "}
-          <strong>{invite.project_title}</strong>. You&apos;re browsing as a guest, so sign in with that address to accept.
+          <strong>{invite.project_title}</strong>. You&apos;re using a guest account, so sign in with that address to accept.
         </p>
-        <Link href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`} className="btn-primary">
-          Sign in as {invite.email}
-        </Link>
+        <p>We&apos;ll email a link to that address. It leads back to this invite, and your guest projects come with you unless the address already has an account here.</p>
+        <LoginForm next={`/invite/${token}`} address={invite.email} />
       </div>
     );
   } else if (invite.email !== user.email?.toLowerCase()) {
@@ -44,7 +44,8 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <>
         <p>
           This invite was sent to <strong>{invite.email}</strong>, but you&apos;re signed in as <strong>{user.email}</strong>.
-          Sign in with the invited address to accept it.
+          Sign out, then sign in with the invited address. The invite waits for you. If both addresses are yours, you can also ask{" "}
+          {invite.invited_by} to send the invite to the one you use here.
         </p>
         <form action="/auth/signout" method="post">
           <input type="hidden" name="next" value={`/invite/${token}`} />

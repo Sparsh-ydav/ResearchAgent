@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from "next/navigation";
 import { addSection, moveSection } from "./paper/actions";
 import { SectionTools } from "./section-tools";
+import { SectionDots } from "../section-dots";
 import { StatusMark } from "@/components/editor/status-mark";
 import { useProjectChannel } from "@/components/editor/use-project-channel";
 import { FormStatus } from "@/components/form-status";
@@ -13,7 +14,7 @@ import { useKeptForm } from "@/components/use-kept-form";
 import { countUnread } from "@/lib/comments";
 import type { SectionStatus } from "@/lib/database.types";
 import { formatDateTime } from "@/lib/format";
-import { MAX_TITLE, moveItem, progressSummary, suggestionsWaiting, viewerNames, waitingLabel, wordLabel, type Member } from "@/lib/sections";
+import { MAX_TITLE, goalLabel, moveItem, progressSummary, suggestionsWaiting, viewerNames, waitingLabel, type Member } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
 
 export type SectionRow = {
@@ -21,6 +22,7 @@ export type SectionRow = {
   title: string;
   status: SectionStatus;
   word_count: number;
+  word_goal: number | null;
   last_edited_at: string | null;
   last_edited_by: string | null;
 };
@@ -34,6 +36,7 @@ export function PaperProgress({ projectId, initial, initialUnread, initialWaitin
   const [unread, setUnread] = useState(initialUnread);
   const [news, setNews] = useState("");
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
   const supabase = useMemo(() => createClient(), []);
 
   // Moves show at once and are sent one by one; until the last is answered, the server's order is out of date.
@@ -44,7 +47,7 @@ export function PaperProgress({ projectId, initial, initialUnread, initialWaitin
     const mine = ++request.current;
     const { data } = await supabase
       .from("sections")
-      .select("id, title, status, word_count, last_edited_at, last_edited_by")
+      .select("id, title, status, word_count, word_goal, last_edited_at, last_edited_by")
       .eq("project_id", projectId)
       .order("position");
     if (data && mine === request.current && !moving.current) setSections(data);
@@ -67,7 +70,7 @@ export function PaperProgress({ projectId, initial, initialUnread, initialWaitin
     onEvent: (event) => {
       if (event === "comments") void refreshUnread();
       else if (event === "suggestions") void refreshWaiting();
-      else if (event === "members" || event === "sources") router.refresh(); // drawn by the server, outside this list
+      else if (event === "members" || event === "sources" || event === "project") router.refresh(); // drawn by the server, outside this list
       else if (event === "steps" || event === "sections") void refresh();
     },
     onJoined: () => {
@@ -109,10 +112,16 @@ export function PaperProgress({ projectId, initial, initialUnread, initialWaitin
 
   return (
     <>
-      <p className="mb-5" data-testid="paper-summary">
-        {progressSummary(sections)}
-      </p>
-      <ol ref={list} aria-label="Sections" className="border-b-2 border-ink">
+      <div className="outline-head">
+        <SectionDots sections={sections} />
+        <p data-testid="paper-summary">{progressSummary(sections)}</p>
+        {sections.length > 0 && (
+          <button type="button" className="btn-secondary" aria-pressed={editing} onClick={() => setEditing(!editing)}>
+            {editing ? "Done" : "Rename or reorder"}
+          </button>
+        )}
+      </div>
+      <ol ref={list} aria-label="Sections" className="section-list" data-editing={editing || undefined}>
         {sections.map((section, i) => {
           const here = viewerNames(viewers, section.id, members, userId);
           const editor = section.last_edited_by && (members.find((m) => m.user_id === section.last_edited_by)?.name ?? "a former member");
@@ -131,7 +140,10 @@ export function PaperProgress({ projectId, initial, initialUnread, initialWaitin
                   <span className="sr-only">Status: </span>
                   <StatusMark status={section.status} />
                 </span>
-                <span className="section-words">{wordLabel(section.word_count)}</span>
+                <span className="section-words">
+                  {goalLabel(section.word_count, section.word_goal)}
+                  {section.word_goal && <span aria-hidden="true" className="section-goal" style={{ "--done": Math.min(1, section.word_count / section.word_goal) } as React.CSSProperties} />}
+                </span>
                 <span className="section-edited">
                   {section.last_edited_at ? `Edited ${formatDateTime(section.last_edited_at)}${editor ? ` by ${editor}` : ""}` : "No edits yet"}
                 </span>

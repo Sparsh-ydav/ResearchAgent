@@ -22,6 +22,7 @@ test("invites, sections, sources and names can be corrected, and all of it is re
 
   // An invite sent to the wrong address.
   const wrong = uniqueEmail("an-address-too-long-for-one-line-on-a-phone");
+  await prof.goto(`${projectPath}/settings`);
   await prof.getByLabel("Student's email").fill(wrong);
   await prof.getByRole("button", { name: "Send invite" }).click();
   await expect(prof.getByRole("table")).toContainText(wrong);
@@ -36,6 +37,7 @@ test("invites, sections, sources and names can be corrected, and all of it is re
   await expect(invited.getByText("This invite expired")).toBeVisible();
 
   // Sections.
+  await prof.goto(projectPath);
   const sections = prof.getByRole("list", { name: "Sections" });
   await prof.getByLabel("Add a section").fill("Apendix");
   await prof.getByRole("button", { name: "Add section" }).click();

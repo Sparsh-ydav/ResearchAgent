@@ -1,12 +1,18 @@
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isTemporary } from "@/lib/supabase/session";
 import { publicEnv } from "@/lib/env";
 import { confirmDestination } from "@/lib/redirect";
 
 const site = () => publicEnv.siteUrl();
 const go = (path: string) => NextResponse.redirect(new URL(path, site()), { status: 303 });
-const failed = (next: string) => go(`/login?error=link&next=${encodeURIComponent(next)}`);
+
+/** Back to the sign-in page, which explains the reason (see LINK_PROBLEMS there) and still knows `next`. */
+function failed(next: string, error?: { name: string; code?: string; status?: number } | null) {
+  const reason = error?.name === "AuthPKCECodeVerifierMissingError" ? "browser" : error && isTemporary(error) ? "later" : "link";
+  return go(`/login?error=${reason}&next=${encodeURIComponent(next)}`);
+}
 
 /**
  * Landing point for sign-in emails, which arrive in one of two forms:
@@ -23,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (code) {
     const { auth } = await createClient();
     const { error } = await auth.exchangeCodeForSession(code);
-    return error ? failed(next) : go(next);
+    return error ? failed(next, error) : go(next);
   }
   const [tokenHash, type] = [params.get("token_hash"), params.get("type")];
   if (!tokenHash || !type) return failed(next);
@@ -38,5 +44,5 @@ export async function POST(request: NextRequest) {
   const next = confirmDestination(String(form.get("next") ?? ""), site());
   const { auth } = await createClient();
   const { error } = await auth.verifyOtp({ type: String(form.get("type")) as EmailOtpType, token_hash: String(form.get("token_hash")) });
-  return error ? failed(next) : go(next);
+  return error ? failed(next, error) : go(next);
 }

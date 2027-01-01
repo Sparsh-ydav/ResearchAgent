@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Mark, Node } from "@tiptap/pm/model";
 import { safeHref } from "@/lib/sources";
 
-const children = (node: Node) => node.children.map((child, i) => <PaperNode key={i} node={child} />);
+const children = (node: Node, inner?: boolean) => node.children.map((child, i) => <PaperNode key={i} node={child} inner={inner} />);
 
 function withMark(text: ReactNode, mark: Mark): ReactNode {
   if (mark.type.name === "bold") return <strong>{text}</strong>;
@@ -17,28 +17,30 @@ function withMark(text: ReactNode, mark: Mark): ReactNode {
   );
 }
 
-function PaperNode({ node }: { node: Node }) {
+function PaperNode({ node, inner }: { node: Node; inner?: boolean }) {
   switch (node.type.name) {
     case "text":
       return node.marks.reduceRight<ReactNode>(withMark, node.text);
     case "hardBreak":
       return <br />;
-    case "heading":
-      return node.attrs.level === 2 ? <h2>{children(node)}</h2> : <h3>{children(node)}</h3>;
+    case "heading": {
+      const Heading = `h${(node.attrs.level === 2 ? 2 : 3) + (inner ? 1 : 0)}` as "h2" | "h3" | "h4";
+      return <Heading>{children(node)}</Heading>;
+    }
     case "bulletList":
-      return <ul>{children(node)}</ul>;
+      return <ul>{children(node, inner)}</ul>;
     case "orderedList":
-      return <ol start={node.attrs.start}>{children(node)}</ol>;
+      return <ol start={node.attrs.start}>{children(node, inner)}</ol>;
     case "listItem":
-      return <li>{children(node)}</li>;
+      return <li>{children(node, inner)}</li>;
     case "blockquote":
-      return <blockquote>{children(node)}</blockquote>;
+      return <blockquote>{children(node, inner)}</blockquote>;
     default:
       return <p>{node.childCount ? children(node) : <br />}</p>;
   }
 }
 
-/** A stored text, drawn without an editor. */
-export function PaperText({ doc }: { doc: Node }) {
-  return <div className="manuscript">{children(doc)}</div>;
+/** A stored text, drawn without an editor. `inner` sets its headings one level lower, under a section's own title. */
+export function PaperText({ doc, inner }: { doc: Node; inner?: boolean }) {
+  return <div className="manuscript">{children(doc, inner)}</div>;
 }

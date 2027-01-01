@@ -43,7 +43,7 @@ export function SuggestionsPanel(props: Props) {
   const shown = suggestions?.filter((s) => !!s.decision === decided || s.id === active) ?? [];
 
   return (
-    <section aria-labelledby="suggestions-heading" className="border-t-[3px] border-ink pt-3">
+    <section aria-labelledby="suggestions-heading">
       <h2 id="suggestions-heading" ref={heading} tabIndex={-1} className="font-bold">
         AI suggestions
       </h2>

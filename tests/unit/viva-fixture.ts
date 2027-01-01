@@ -27,7 +27,7 @@ export const text = (value: string, ...marks: Json[]): Json => ({ type: "text", 
 export const doc = (...content: Json[]): Json => ({ type: "doc", content });
 
 export function section(n: number, title: string, content: Json = doc({ type: "paragraph" }), extra: Partial<VivaData["sections"][number]> = {}): VivaData["sections"][number] {
-  return { id: id(n), title, position: n, status: "not_started", content, version: 0, steps_hash: "0".repeat(64), word_count: 0, last_edited_at: null, last_edited_by: null, created_by: PROF, created_at: at(0), ...extra };
+  return { id: id(n), title, position: n, status: "not_started", content, version: 0, steps_hash: "0".repeat(64), word_count: 0, last_edited_at: null, last_edited_by: null, created_by: PROF, created_at: at(0), word_goal: null, ...extra };
 }
 export function source(n: number, title: string, extra: Partial<VivaData["sources"][number]> = {}): VivaData["sources"][number] {
   return { id: id(100 + n), kind: "url", title, authors: "", year: null, link: "https://example.org/", file_path: null, uploaded_by: STUDENT, created_at: at(n), status: "approved", review_note: "", reviewed_by: PROF, reviewed_at: at(n + 1), withdrawn_at: null, withdrawn_by: null, ...extra };
@@ -48,7 +48,7 @@ export function emptyData(extra: Partial<VivaData> = {}): VivaData {
   return {
     generated_at: "2026-11-02T12:00:00.123456+00:00",
     generated_by: PROF,
-    project: { id: PROJECT, title: "Soil microbes", description: "", deadline: null, citation_style: "apa", created_by: PROF, created_at: at(0), updated_at: at(0) },
+    project: { id: PROJECT, title: "Soil microbes", description: "", deadline: null, citation_style: "apa", created_by: PROF, created_at: at(0), updated_at: at(0), deleted_at: null, deleted_by: null },
     people: [{ id: PROF, name: "Ada Okafor", email: "ada@example.org", role: "professor", joined_at: at(0) }],
     chain: { problems: [], entries: timeline.length, latest_hash: timeline.at(-1)!.hash },
     sources: [],

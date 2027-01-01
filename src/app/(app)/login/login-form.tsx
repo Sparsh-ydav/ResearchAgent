@@ -1,40 +1,33 @@
 "use client";
 
-import { sendMagicLink, type LoginState } from "./actions";
-import { FormStatus } from "@/components/form-status";
-import { useKeptForm } from "@/components/use-kept-form";
+import { useEffect, useState } from "react";
+import { SignInForm } from "@/components/session/sign-in-form";
 
-export function LoginForm({ next }: { next?: string }) {
-  const { state, pending, formProps, buttonProps } = useKeptForm<LoginState>(sendMagicLink, {});
+type Props = Pick<React.ComponentProps<typeof SignInForm>, "next" | "address" | "button" | "canRemember">;
 
-  if (state.sentTo) {
-    return (
-      <FormStatus success={`Check ${state.sentTo} for a sign-in link, and open it in this browser.`} />
-    );
-  }
+/** The form on a sign-in page. When the link is opened in another tab, this one moves on too. */
+export function LoginForm(props: Props) {
+  const [sent, setSent] = useState(false);
 
-  return (
-    <form {...formProps} className="space-y-4">
-      <input type="hidden" name="next" value={next ?? ""} />
-      <div>
-        <label htmlFor="email" className="label">
-          Email address
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          className="input mt-1"
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "login-error" : undefined}
-        />
-      </div>
-      <div id="login-error">
-        <FormStatus error={state.error} />
-      </div>
-      <button {...buttonProps}>{pending ? "Sending…" : "Email me a sign-in link"}</button>
-    </form>
-  );
+  useEffect(() => {
+    if (!sent) return;
+    let stop = () => {};
+    let left = false;
+    void import("@/components/session/session-client").then(({ sessionCookies, whoIsHere }) => {
+      if (left) return;
+      const before = sessionCookies();
+      const timer = setInterval(async () => {
+        if (sessionCookies() === before) return;
+        const answer = await whoIsHere(false);
+        if (!left && answer.found === "someone" && answer.email) window.location.reload();
+      }, 2_000);
+      stop = () => clearInterval(timer);
+    });
+    return () => {
+      left = true;
+      stop();
+    };
+  }, [sent]);
+
+  return <SignInForm {...props} onSent={(to) => setSent(!!to)} />;
 }

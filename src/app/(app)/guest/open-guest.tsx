@@ -2,17 +2,23 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { hasEnded } from "@/lib/supabase/session";
 
 let opening: Promise<boolean> | null = null;
 
-/** Once per page load, even if React starts the effect twice. An existing session is kept. */
+/**
+ * Once per page load, even if React starts the effect twice. An existing session is kept, also when
+ * it can't be checked just now: a new account would overwrite the only key to the old one.
+ */
 function openOnce() {
   return (opening ??= (async () => {
     const { auth } = createClient();
-    const { data } = await auth.getSession();
+    const { data, error: unsure } = await auth.getSession();
     if (data.session) return true;
+    if (unsure && !hasEnded(unsure)) return false;
     const { error } = await auth.signInAnonymously();
     if (error) console.error("Couldn't open a guest account:", error.message);
+    else await fetch("/auth/keep", { method: "POST" }).catch(() => {});
     return !error;
   })().catch(() => false));
 }
@@ -44,7 +50,7 @@ export function OpenGuest({ next }: { next: string }) {
   return (
     <>
       <p role="alert" className="mb-6 max-w-[48ch]">
-        We couldn&apos;t open a guest account just now. Many people may be joining from your network. Try again in a while,
+        We couldn&apos;t open a guest account just now. Many people may be joining from your network. Try again in a few minutes,
         or sign in with your email.
       </p>
       <div className="flex flex-wrap gap-3">

@@ -1,16 +1,43 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { friendlyDbError } from "@/lib/errors";
+import { parseProfileInput, type ProfileInput } from "@/lib/profile";
+import { deleteFiles } from "@/lib/supabase/files";
 import { getUser } from "@/lib/supabase/server";
+import { isSessionCookie } from "@/lib/supabase/session";
+import type { FieldErrors } from "@/lib/validation";
 
-export type NameState = { error?: string; saved?: boolean };
+const EXPIRED = "Your session has expired. Sign in again.";
 
-export async function saveName(_previous: NameState, form: FormData): Promise<NameState> {
+export type ProfileState = { error?: string; fields?: FieldErrors<ProfileInput>; saved?: boolean };
+
+export async function saveProfile(_previous: ProfileState, form: FormData): Promise<ProfileState> {
+  const parsed = parseProfileInput(form);
+  if (!parsed.ok) return { fields: parsed.errors };
   const { supabase, user } = await getUser();
-  if (!user) return { error: "Your session has expired. Sign in again." };
-  const { error } = await supabase.rpc("set_display_name", { p_name: String(form.get("name") ?? "") });
-  if (error) return { error: friendlyDbError(error, "We couldn't save your name. Please try again.") };
+  if (!user) return { error: EXPIRED };
+  const { name, affiliation, field, bio, website, orcid } = parsed.value;
+  const { error } = await supabase.rpc("update_profile", { p_name: name, p_affiliation: affiliation, p_field: field, p_bio: bio, p_website: website, p_orcid: orcid });
+  if (error) return { error: friendlyDbError(error, "We couldn't save your profile. Please try again.") };
   revalidatePath("/", "layout");
   return { saved: true };
+}
+
+export type CloseState = { error?: string };
+
+/** For good: see close_my_account() for what goes and what stays. */
+export async function closeAccount(_previous: CloseState, form: FormData): Promise<CloseState> {
+  if (String(form.get("confirm") ?? "").trim().toLowerCase() !== "close") return { error: "Type the word “close” to confirm." };
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { data: files, error } = await supabase.rpc("close_my_account");
+  if (error) return { error: friendlyDbError(error, "We couldn't close your account. Nothing has changed. Please try again.") };
+  await deleteFiles(files ?? []);
+  // The session went with the account, so there is nothing left to tell Supabase: only this browser's key.
+  const jar = await cookies();
+  jar.getAll().filter((c) => isSessionCookie(c.name)).forEach((c) => jar.set(c.name, "", { path: "/", maxAge: 0 }));
+  redirect("/login?closed=1");
 }

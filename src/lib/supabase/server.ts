@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { publicEnv } from "@/lib/env";
 import type { Database } from "@/lib/database.types";
-import { cookieOptions } from "./session";
+import { cookieOptions, findUser, patientFetch } from "./session";
 
 /** No request to Supabase may hang a page. Files are streamed for as long as they take. */
 const fetchInTime: typeof fetch = (input, init) => {
@@ -16,7 +16,7 @@ export async function createClient() {
   const cookieStore = await cookies();
   return createServerClient<Database>(publicEnv.supabaseUrl(), publicEnv.supabaseKey(), {
     cookieOptions,
-    global: { fetch: fetchInTime },
+    global: { fetch: patientFetch(fetchInTime) },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {
@@ -31,13 +31,16 @@ export async function createClient() {
 }
 
 /**
- * Returns the verified user (checked against Supabase Auth, not just the cookie) or null.
+ * Returns the verified user (checked against Supabase Auth, not just the cookie), or null if nobody is
+ * signed in. If Supabase doesn't answer, this throws: "you're signed out" would be untrue, and autosave
+ * and forms already try again after a failure.
  * The layout, the title and the page all ask; within one page view only the first call goes out.
  */
 export const getUser = cache(async () => {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  return { supabase, user: data.user };
+  const { user, ended, problem } = await findUser(supabase.auth);
+  if (!user && !ended) throw new Error(`Supabase Auth didn't answer: ${problem}`);
+  return { supabase, user };
 });
 
 /** The rows of a query, for pages. A failure shows the error page: it must never look like missing work. */

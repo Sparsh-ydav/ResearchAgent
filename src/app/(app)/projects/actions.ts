@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { publicEnv, serverEnv } from "@/lib/env";
 import { friendlyDbError } from "@/lib/errors";
+import { sameTitle } from "@/lib/projects";
+import { deleteFiles } from "@/lib/supabase/files";
 import {
   inviteUrl,
   isValidEmail,
@@ -57,7 +59,7 @@ export async function updateProject(
   if (error) return { error: friendlyDbError(error, "We couldn't save the settings. Please try again.") };
   if (!data?.length) return { error: "Only a professor on this project can change its settings." };
 
-  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}`, "layout");
   return { saved: true };
 }
 
@@ -78,7 +80,7 @@ export async function createInvite(projectId: string, _prev: InviteState, form: 
 
   // A guest hasn't proven who they are, so this site won't email strangers for them.
   if (user.is_anonymous || !serverEnv.inviteEmailsEnabled()) {
-    revalidatePath(`/projects/${projectId}`);
+    revalidatePath(`/projects/${projectId}`, "layout");
     return { link, email, emailed: false, emailSkipped: true };
   }
 
@@ -92,7 +94,7 @@ export async function createInvite(projectId: string, _prev: InviteState, form: 
     options: { emailRedirectTo: link, shouldCreateUser: true },
   });
 
-  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}`, "layout");
   return { link, email, emailed: !mailError };
 }
 
@@ -101,6 +103,61 @@ export async function cancelInvite(projectId: string, inviteId: string): Promise
   if (!user) return { error: "Your session has expired. Sign in again." };
   const { error } = await supabase.rpc("cancel_invite", { p_invite_id: inviteId });
   if (error) return { error: friendlyDbError(error, "We couldn't cancel the invite. Please try again.") };
-  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}`, "layout");
   return {};
+}
+
+const EXPIRED = "Your session has expired. Sign in again.";
+
+export type Outcome = { error?: string };
+
+/** Hides a project from everyone. `typed` is its title, asked for when other people are on it. */
+export async function deleteProject(projectId: string, _prev: Outcome, form: FormData): Promise<Outcome> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+
+  const [project, members] = await Promise.all([
+    supabase.from("projects").select("title").eq("id", projectId).maybeSingle(),
+    supabase.from("project_members").select("user_id").eq("project_id", projectId).neq("user_id", user.id),
+  ]);
+  if (project.error || members.error) return { error: "We couldn't delete the project. Please try again." };
+  if (project.data && members.data.length && !sameTitle(String(form.get("typed") ?? ""), project.data.title)) {
+    return { error: "That isn't the title yet. Type it as it is written above." };
+  }
+
+  const { error } = await supabase.rpc("delete_project", { p_project_id: projectId });
+  if (error) return { error: friendlyDbError(error, "We couldn't delete the project. Please try again.") };
+  revalidatePath("/projects", "layout");
+  redirect(`/projects?deleted=${projectId}`);
+}
+
+export async function restoreProject(projectId: string): Promise<Outcome> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { error } = await supabase.rpc("restore_project", { p_project_id: projectId });
+  if (error) return { error: friendlyDbError(error, "We couldn't restore the project. Please try again.") };
+  revalidatePath("/projects", "layout");
+  redirect(`/projects?restored=${projectId}`);
+}
+
+/** Destroys a deleted project that nobody else has ever worked in, with its files. */
+export async function removeProject(projectId: string, title: string, _prev: Outcome, form: FormData): Promise<Outcome> {
+  if (!sameTitle(String(form.get("typed") ?? ""), title)) return { error: "That isn't the title yet. Type it as it is written above." };
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { data: files, error } = await supabase.rpc("remove_project", { p_project_id: projectId });
+  if (error) return { error: friendlyDbError(error, "We couldn't remove the project. Please try again.") };
+  await deleteFiles(files ?? []);
+  revalidatePath("/projects", "layout");
+  redirect("/projects/deleted?removed=1");
+}
+
+/** Takes a student off a project: themselves, or by its professor. */
+export async function removeMember(projectId: string, userId: string, leaving: boolean): Promise<Outcome> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { error } = await supabase.rpc("remove_member", { p_project_id: projectId, p_user_id: userId });
+  if (error) return { error: friendlyDbError(error, leaving ? "We couldn't take you off the project. Please try again." : "We couldn't remove them. Please try again.") };
+  revalidatePath("/projects", "layout");
+  redirect(leaving ? "/projects?left=1" : `/projects/${projectId}/settings?removed=${userId}`);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmDestination, confirmUrl, safeNextPath } from "@/lib/redirect";
+import { backToOpenPage, cameFrom, confirmDestination, confirmUrl, safeNextPath } from "@/lib/redirect";
 
 const SITE = "http://localhost:3000";
 
@@ -45,5 +45,17 @@ describe("sign-in email round trip", () => {
     expect(confirmDestination(confirmUrl("/auth/confirm?next=/auth/confirm", SITE), SITE)).toBe("/projects");
     expect(confirmDestination(confirmUrl("https://evil.example", SITE), SITE)).toBe("/projects");
     expect(confirmDestination(null, SITE)).toBe("/projects");
+  });
+});
+
+describe("finding the way back", () => {
+  it("to a page that is still open, through the email and back with its query", () => {
+    const path = "/projects/a/paper/b?note=1&x=2#end";
+    const landed = confirmDestination(new URL(confirmUrl(backToOpenPage(path), SITE)).searchParams.get("next"), SITE);
+    expect(safeNextPath(new URL(landed, SITE).searchParams.get("next"), SITE)).toBe(path);
+  });
+  it("from the page before, if it is one of ours worth returning to", () => {
+    expect(cameFrom(`${SITE}/projects/a/sources?sort=year`, SITE)).toBe("/projects/a/sources?sort=year");
+    for (const from of [null, `${SITE}/`, `${SITE}/login?out=1`, `${SITE}/projectsx`, "https://evil.example/projects"]) expect(cameFrom(from, SITE)).toBeNull();
   });
 });

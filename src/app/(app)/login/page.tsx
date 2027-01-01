@@ -1,45 +1,94 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { LoginForm } from "./login-form";
 import { Sheet } from "@/components/sheet";
 import { getUser } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
-import { safeNextPath } from "@/lib/redirect";
+import { cameFrom, safeNextPath } from "@/lib/redirect";
 import { signInRequired } from "@/lib/auth-mode";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-const ERRORS: Record<string, string> = {
-  link: "That sign-in link has expired, was already used, or was opened in a different browser. Request a new one below.",
-  session: "Your session has ended. Sign in again to get back to your work.",
+/** Why a link from an email didn't work. Set by src/app/auth/confirm/route.ts. */
+const LINK_PROBLEMS: Record<string, string> = {
+  link: "That sign-in link has expired or was already used. Ask for a new one below.",
+  browser: "That link was asked for in another browser, or on another device, and only works there. Go back to that one, or ask for a new link here.",
+  later: "We couldn't check your link just now. Open it again in a minute, or ask for a new one below.",
 };
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ next?: string; error?: string }>;
-}) {
-  const { next, error } = await searchParams;
+/** What the button that leads on is called. */
+function onward(next: string): string {
+  if (next === "/projects") return "Go to your projects";
+  return next.startsWith("/invite/") ? "Go to your invite" : "Go back to your page";
+}
+
+type Search = { next?: string; error?: string; out?: string; closed?: string };
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const { next: wanted, error = "", out, closed } = await searchParams;
   const { user } = await getUser();
-  // Guests may still sign in with email; only real accounts skip this page.
-  if (user && !user.is_anonymous) redirect(safeNextPath(next, publicEnv.siteUrl()));
+  const site = publicEnv.siteUrl();
+  // Someone else may sign in next, so signing out doesn't lead back to the page it was done on.
+  const from = out || closed ? null : cameFrom((await headers()).get("referer"), site);
+  const path = safeNextPath(wanted || from, site);
+  const next = /^\/(login|guest)(\/|\?|$)/.test(path) && !path.startsWith("/login/done") ? "/projects" : path;
+  const toInvite = next.startsWith("/invite/");
+
+  if (user && !user.is_anonymous) {
+    return (
+      <Sheet figure={0} title="You’re signed in">
+        <div className="space-y-6">
+          <p className="max-w-[48ch] [overflow-wrap:anywhere]">
+            {LINK_PROBLEMS[error] && "That link can't be used any more, but you don't need it. "}
+            You are signed in here as <strong>{user.email}</strong>.
+          </p>
+          {/* A full page load, so that nothing from before signing in is left. */}
+          <a href={next} className="btn-primary">
+            {onward(next)}
+          </a>
+          <form action="/auth/signout" method="post" className="border-t-2 border-ink pt-4">
+            <p className="max-w-[48ch]">Not you, or want to use another address?</p>
+            <input type="hidden" name="next" value={toInvite ? next : ""} />
+            <button type="submit" className="btn-secondary">
+              Sign out and use another account
+            </button>
+          </form>
+        </div>
+      </Sheet>
+    );
+  }
+
+  let notice: React.ReactNode = null;
+  if (LINK_PROBLEMS[error]) notice = <p role="alert" className="font-bold text-red-800">{LINK_PROBLEMS[error]}</p>;
+  else if (error === "session" && !user) {
+    notice = (
+      <div role="alert">
+        <p className="font-bold">Your session has ended. Sign in again to get back to your work.</p>
+        <p className="mt-2">
+          You&apos;ll return to the page you were on. Edits that weren&apos;t saved yet are kept in this browser, and are saved when you open that
+          section again. If you were a guest, that account can&apos;t be opened again.
+        </p>
+      </div>
+    );
+  } else if (closed) notice = <p role="status" className="font-bold">Your account is closed, and you&apos;re signed out.</p>;
+  else if (out) notice = <p role="status" className="font-bold">You&apos;re signed out.</p>;
 
   return (
-    <Sheet figure={0} title="Sign in" intro={next?.startsWith("/invite") ? "Sign in with the address your invite was sent to. We’ll email you a one-time link." : "We’ll email you a one-time link. No password needed."}>
-      {error && ERRORS[error] && (
-        <p role="alert" className="mb-6 font-bold text-red-800">
-          {ERRORS[error]}
-        </p>
-      )}
+    <Sheet
+      figure={0}
+      title="Sign in"
+      intro={toInvite ? "Sign in with the address your invite was sent to. We’ll email you a one-time link that leads back to the invite." : "We’ll email you a one-time link. No password needed."}
+    >
+      {notice && <div className="mb-6 max-w-[56ch]">{notice}</div>}
       {user?.is_anonymous && (
         <p className="mb-6 max-w-[48ch]">
           Your guest projects come with you. The exception is an address that already has an account here: signing in then
           switches to that account, and the guest projects stay behind.
         </p>
       )}
-      <LoginForm next={next} />
-      {!signInRequired() && !user && (
+      <LoginForm next={next} canRemember />
+      {!signInRequired() && !user && !toInvite && (
         <div className="mt-8 border-t-2 border-ink pt-6">
           <p className="mb-4 max-w-[48ch]">
             Just looking? A guest account lives in this browser only, and can create projects but not accept invites.
@@ -52,7 +101,7 @@ export default async function LoginPage({
         </div>
       )}
       <p className="mt-8 text-base">
-        <Link href="/privacy" className="underline underline-offset-4">
+        <Link href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4">
           What we store about you
         </Link>
       </p>

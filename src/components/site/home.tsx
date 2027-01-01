@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DotFigure } from "./dot-figure";
 import { FIGURE_COUNT, H, STUDIES, SWARMS, W, figure, network, overlap, type Dots } from "./figures";
 import { followPointer, liveDots, type LiveDots } from "./live-dots";
+import { SiteFooter } from "./site-footer";
 
 /* ------------------------------------------------------------------ data */
 
@@ -251,6 +252,13 @@ export default function HomePage({
           ResearchMate
         </a>
         <nav aria-label="Main" className="flex items-center gap-x-6">
+          {/* On a phone these two are in the footer only. */}
+          <a href="/help" className="masthead-link max-sm:hidden">
+            Help
+          </a>
+          <a href="/about" className="masthead-link max-sm:hidden">
+            About
+          </a>
           <a href={projectsHref} className="btn-secondary">
             Your projects
           </a>
@@ -420,6 +428,7 @@ export default function HomePage({
           </div>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

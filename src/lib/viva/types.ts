@@ -3,7 +3,7 @@ import type { Database, DiffLine, MemberRole, SuggestionDecision, SuggestionKind
 type Tables = Database["public"]["Tables"];
 type Row<T extends keyof Tables> = Omit<Tables[T]["Row"], "project_id">;
 
-export type Person = { id: string; name: string; email: string | null; role: MemberRole; joined_at: string };
+export type Person = { id: string; name: string; email: string | null; role: MemberRole; joined_at: string; left_at?: string };
 export type LogEntry = Row<"activity_log">;
 export type ChainProblem = { id: number; problem: string };
 export type Version = Omit<Row<"section_versions">, "content" | "diff"> & { diff: DiffLine[] };

@@ -12,7 +12,7 @@ export type ChannelHandlers = {
 };
 
 /** What the database announces. */
-const EVENTS = ["steps", "sections", "sources", "comments", "suggestions", "versions", "members"];
+const EVENTS = ["steps", "sections", "sources", "comments", "suggestions", "versions", "members", "project"];
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

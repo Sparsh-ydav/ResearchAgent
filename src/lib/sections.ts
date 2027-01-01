@@ -36,6 +36,11 @@ export function wordLabel(words: number): string {
   return `${words.toLocaleString("en-GB")} ${words === 1 ? "word" : "words"}`;
 }
 
+/** "101 of 400 words" with a goal, "101 words" without. */
+export function goalLabel(words: number, goal: number | null): string {
+  return goal ? `${words.toLocaleString("en-GB")} of ${wordLabel(goal)}` : wordLabel(words);
+}
+
 /** "4 of 8 approved, 1 ready for review, 2,310 words" */
 export function progressSummary(sections: { status: SectionStatus; word_count: number }[]): string {
   const count = (status: SectionStatus) => sections.filter((s) => s.status === status).length;
@@ -87,7 +92,7 @@ export function normalizeLink(raw: string): string | null {
   }
 }
 
-type Waiting = { project_id: string; section_id: string | null; kind: "suggestion" | "section" | "source"; waiting: number };
+export type Waiting = { project_id: string; section_id: string | null; kind: "suggestion" | "section" | "source"; waiting: number };
 
 /** Suggestions a professor hasn't decided on, per section. */
 export function suggestionsWaiting(rows: Waiting[]): Record<string, number> {

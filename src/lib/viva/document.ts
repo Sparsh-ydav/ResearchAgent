@@ -1,6 +1,7 @@
 import type { SourceStatus } from "@/lib/database.types";
-import { REFERENCE_TITLES, formatReferences, isNumbered } from "@/lib/citations";
+import { REFERENCE_TITLES, isNumbered } from "@/lib/citations";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { authorsOf, isReferenceSection, nameOf, referenceHome, referenceNote, referencesOf, supervisorsOf, type PaperData } from "@/lib/paper-export/paper";
 import { STATUS_LABELS, wordLabel } from "@/lib/sections";
 import { SOURCE_STATUS_LABELS, safeHref } from "@/lib/sources";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
@@ -20,6 +21,7 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: 
 const longDay = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
+type PaperContext = { t: Typesetter; data: PaperData };
 type Context = { t: Typesetter; data: VivaData; names: Lookups };
 
 // ---- shared pieces
@@ -41,7 +43,7 @@ function part({ t }: Context, title: string, id: string, intro?: Text): PDFKit.P
   return bookmark;
 }
 
-function heading({ t }: Context, title: string, { id, number, under, size = 17 }: { id?: string; number?: string; under?: PDFKit.PDFOutline; size?: number } = {}) {
+function heading({ t }: Pick<Context, "t">, title: string, { id, number, under, size = 17 }: { id?: string; number?: string; under?: PDFKit.PDFOutline; size?: number } = {}) {
   const lines = t.lines({ text: title, bold: true }, { size, tracking: -0.2 });
   t.space(18);
   t.need(Math.min(lines.length, 6) * size * 1.2 + 70);
@@ -55,34 +57,9 @@ function heading({ t }: Context, title: string, { id, number, under, size = 17 }
 
 // ---- the paper
 
-const statusCounts = (data: VivaData) => {
-  const left = data.sources.filter((s) => s.status !== "approved" || s.withdrawn_at);
-  const parts = (["questioned", "pending"] as const)
-    .map((status) => ({ n: left.filter((s) => s.status === status && !s.withdrawn_at).length, label: status === "pending" ? "waiting for review" : "questioned" }))
-    .concat({ n: left.filter((s) => s.withdrawn_at).length, label: "withdrawn" })
-    .filter(({ n }) => n)
-    .map(({ n, label }) => `${n} ${label}`);
-  return { left: left.length, detail: parts.join(", ") };
-};
-
-/** Which sources are listed and what an entry can't say, for the reader to know. */
-export function referenceNote(data: VivaData): string {
-  const { left, detail } = statusCounts(data);
-  return [
-    `Set in ${CITATION_STYLE_LABELS[data.project.citation_style]} from the project’s sources. Only approved sources are listed.`,
-    left ? `${count(left, "source")} ${left === 1 ? "was" : "were"} left out: ${detail}.` : data.sources.length ? "None were left out." : "",
-    "Journal, publisher, pages and access dates aren’t recorded, so entries leave them out.",
-    isNumbered(data.project.citation_style) ? "Entries are numbered in the order the sources were added." : "",
-    "Citations in the text are as the student typed them.",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-function references({ t, data }: Context) {
-  const style = data.project.citation_style;
-  const list = formatReferences(data.sources.filter((s) => s.status === "approved" && !s.withdrawn_at), style);
-  const numbered = isNumbered(style);
+function references({ t, data }: PaperContext) {
+  const list = referencesOf(data);
+  const numbered = isNumbered(data.project.citation_style);
   if (!list.length) t.text({ text: "No approved sources.", italic: true }, { size: PAPER_SIZE });
   for (const { label, segments } of list) {
     // Author-date styles hang every line but the first.
@@ -99,7 +76,7 @@ function references({ t, data }: Context) {
   t.text(referenceNote(data), { size: SMALL });
 }
 
-function paperBlocks({ t }: Context, blocks: Block[]) {
+function paperBlocks({ t }: PaperContext, blocks: Block[]) {
   blocks.forEach((block, i) => {
     const size = block.heading ? (block.heading === 2 ? 14 : 12) : PAPER_SIZE;
     const leading = block.heading ? size * 1.25 : PAPER_LEADING;
@@ -119,12 +96,10 @@ function paperBlocks({ t }: Context, blocks: Block[]) {
   });
 }
 
-const isReferenceSection = (title: string) => /^(?:references?(?: list)?|bibliography|works cited|literature cited)$/i.test(title.trim());
-
 /** Every section as it stands, then the reference list: in the paper's own References section if it has one. */
-function paper(context: Context, under?: PDFKit.PDFOutline) {
+function paper(context: PaperContext, under?: PDFKit.PDFOutline) {
   const { t, data } = context;
-  const home = data.sections.findLast((s) => isReferenceSection(s.title));
+  const home = referenceHome(data.sections);
   data.sections.forEach((section, i) => {
     heading(context, section.title, { id: `paper-${section.id}`, number: String(i + 1), under, size: 20 });
     const blocks = readPaper(section.content);
@@ -148,6 +123,7 @@ function peopleLines(data: VivaData, role: "professor" | "student"): Text {
   return people.flatMap((p, i): Run[] => [
     { text: `${i ? "\n" : ""}${p.name || "Guest"}`, bold: true },
     ...(p.email ? [{ text: `  ${p.email}` }] : []),
+    ...(p.left_at ? [{ text: `, left ${formatDate(p.left_at)}` }] : []),
   ]);
 }
 
@@ -491,15 +467,14 @@ function timeline(context: Context) {
 
 const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-const authorsOf = (data: VivaData, names: Lookups) =>
-  data.people.filter((p) => p.role === "student").map((p) => names.person(p.id)).join(", ");
+const authorLine = (data: PaperData) => authorsOf(data).map(nameOf).join(", ");
 
 /** The whole package as one PDF. */
 export async function vivaPdf(data: VivaData): Promise<Buffer> {
   const names = lookups(data);
   const generated = formatDateTime(data.generated_at);
   const title = `Viva package: ${data.project.title}`;
-  const t = new Typesetter({ title, author: authorsOf(data, names), subject: `Generated ${generated}. Latest hash ${data.chain.latest_hash}`, date: new Date(data.generated_at) });
+  const t = new Typesetter({ title, author: authorLine(data), subject: `Generated ${generated}. Latest hash ${data.chain.latest_hash}`, date: new Date(data.generated_at) });
   const context: Context = { t, data, names };
 
   t.bookmark("Cover");
@@ -529,25 +504,30 @@ export async function vivaPdf(data: VivaData): Promise<Buffer> {
   return t.finish({ title: data.project.title, foot: `Viva package, generated ${generated}` });
 }
 
-/** The paper by itself. */
-export function paperPdf(data: VivaData): Promise<Buffer> {
-  const names = lookups(data);
+/** The paper by itself. `complete` says where to find characters this document can't show. */
+export function paperPdf(data: PaperData, complete = "data/everything.json"): Promise<Buffer> {
   const { title } = data.project;
+  const authors = authorLine(data);
+  const supervisors = supervisorsOf(data).map(nameOf).join(", ");
   const generated = formatDateTime(data.generated_at);
-  const t = new Typesetter({ title, author: authorsOf(data, names), subject: `As it stood on ${generated}`, date: new Date(data.generated_at) });
-  const context: Context = { t, data, names };
+  const t = new Typesetter({ title, author: authors, subject: `As it stood on ${generated}`, date: new Date(data.generated_at) });
+  const context: PaperContext = { t, data };
   const size = title.length <= 70 ? 34 : title.length <= 120 ? 27 : 22;
   t.rule(4);
   t.space(12);
   t.text({ text: title, bold: true }, { x: 0, width: WIDTH, size, leading: size * 1.05, tracking: -size * 0.025 });
   t.space(12);
-  t.text(authorsOf(data, names) || "No student has joined", { x: 0, width: WIDTH, size: 12 });
+  t.text(authors || "No student has joined", { x: 0, width: WIDTH, size: 12 });
+  if (supervisors) {
+    t.space(2);
+    t.text(`Supervised by ${supervisors}`, { x: 0, width: WIDTH });
+  }
   t.space(10);
   t.setPart("Paper");
   paper(context, t.doc.outline);
   if (t.lacks(JSON.stringify([title, data.sections, data.sources]))) {
     t.space(14);
-    t.text("Characters this document’s typeface doesn’t have are shown as [?], or as [? ×12] for twelve in a row. The complete text is in data/everything.json.", { size: SMALL });
+    t.text(`Characters this document’s typeface doesn’t have are shown as [?], or as [? ×12] for twelve in a row. The complete text is in ${complete}.`, { size: SMALL });
   }
   return t.finish({ title, foot: `As it stood on ${generated}` });
 }

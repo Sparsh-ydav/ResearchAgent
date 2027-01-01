@@ -38,8 +38,11 @@ test("professor creates a project, invites a student, and both see it", async ({
   await expect(student.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await expect(student.getByText("You are the student")).toBeVisible();
   // Students don't get professor controls.
-  await expect(student.getByRole("heading", { name: "Project settings" })).toHaveCount(0);
-  await expect(student.getByRole("heading", { name: "Invite a student" })).toHaveCount(0);
+  await expect(student.getByLabel("Student's email")).toHaveCount(0);
+  await student.goto(`${projectUrl}/settings`);
+  await expect(student.getByRole("heading", { name: "Leave this project" })).toBeVisible();
+  await expect(student.getByRole("button", { name: /Save settings|Delete|Remove/ })).toHaveCount(0);
+  await expect(student.getByLabel("Student's email")).toHaveCount(0);
 
   // Both see the same project with both members.
   for (const page of [prof, student]) {
@@ -52,7 +55,7 @@ test("professor creates a project, invites a student, and both see it", async ({
   }
 
   // The invite is now used up.
-  await prof.goto(projectUrl);
+  await prof.goto(`${projectUrl}/settings`);
   await expect(prof.getByRole("table")).toContainText("Accepted");
   await student.goto(invitePath);
   await expect(student.getByText("already been used")).toBeVisible();

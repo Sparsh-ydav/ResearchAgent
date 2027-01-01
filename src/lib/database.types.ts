@@ -21,7 +21,17 @@ export type Database = {
   public: {
     Tables: {
       users: {
-        Row: { id: string; email: string | null; display_name: string; created_at: string };
+        Row: {
+          id: string;
+          email: string | null;
+          display_name: string;
+          created_at: string;
+          affiliation: string;
+          field: string;
+          bio: string;
+          website: string;
+          orcid: string;
+        };
         Insert: never;
         Update: { display_name?: string };
         Relationships: [];
@@ -36,6 +46,8 @@ export type Database = {
           created_by: string;
           created_at: string;
           updated_at: string;
+          deleted_at: string | null;
+          deleted_by: string | null;
         };
         Insert: never;
         Update: {
@@ -116,6 +128,7 @@ export type Database = {
           last_edited_by: string | null;
           created_by: string | null;
           created_at: string;
+          word_goal: number | null;
         };
         Insert: never;
         Update: never;
@@ -299,6 +312,23 @@ export type Database = {
       withdraw_source: { Args: { p_source_id: string; p_withdrawn: boolean }; Returns: undefined };
       rename_section: { Args: { p_section_id: string; p_title: string }; Returns: undefined };
       remove_section: { Args: { p_section_id: string }; Returns: undefined };
+      update_profile: {
+        Args: { p_name: string; p_affiliation: string; p_field: string; p_bio: string; p_website: string; p_orcid: string };
+        Returns: undefined;
+      };
+      /** Null unless the reader is that person or works with them. */
+      profile_of: { Args: { p_user_id: string }; Returns: Json };
+      delete_project: { Args: { p_project_id: string }; Returns: undefined };
+      restore_project: { Args: { p_project_id: string }; Returns: undefined };
+      deleted_projects: {
+        Args: Record<PropertyKey, never>;
+        Returns: { project_id: string; title: string; role: MemberRole; deleted_at: string; deleted_by_name: string; removable: boolean }[];
+      };
+      /** Both return the paths of files in the `sources` bucket that the server has to delete. */
+      remove_project: { Args: { p_project_id: string }; Returns: string[] };
+      close_my_account: { Args: Record<PropertyKey, never>; Returns: string[] };
+      remove_member: { Args: { p_project_id: string; p_user_id: string }; Returns: undefined };
+      set_word_goal: { Args: { p_section_id: string; p_goal: number | null }; Returns: undefined };
       set_display_name: { Args: { p_name: string }; Returns: undefined };
       waiting_for_me: {
         Args: Record<PropertyKey, never>;

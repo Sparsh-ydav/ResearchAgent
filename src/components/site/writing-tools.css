@@ -1,0 +1,80 @@
+/* ResearchMate: the small tools inside the writing screen. Same rules as site.css. */
+@layer components {
+  /* ---- beside the selected words, and under a typed "/" */
+  .selection-menu { position: fixed; z-index: 30; visibility: hidden; display: flex; background: var(--color-ink); color: var(--color-stock); }
+  .selection-menu button { min-height: 44px; padding-inline: 13px; font-size: 16px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .selection-menu button + button { border-left: 1px solid color-mix(in srgb, var(--color-stock) 35%, transparent); }
+  .selection-menu button:hover { background: var(--color-blue); }
+  .selection-menu button[data-on] { background: var(--color-stock); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-ink); }
+  .selection-menu [data-tool="italic"] { font-style: italic; }
+
+  .slash-menu { position: fixed; z-index: 30; visibility: hidden; width: min(290px, calc(100vw - 16px)); max-height: min(360px, 50dvh); overflow-y: auto; background: var(--color-stock); border: 3px solid var(--color-ink); }
+  .slash-menu [role="option"] { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding-inline: 14px; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .slash-menu [role="option"][aria-selected="true"] { background: var(--color-ink); color: var(--color-stock); }
+  .slash-menu kbd { font-family: var(--font-sans); font-size: 16px; font-weight: 400; }
+
+  /* ---- citing a source */
+  .cite { display: grid; gap: 14px; font-size: 16px; overflow-wrap: anywhere; }
+  .cite > *, .cite form { min-width: 0; }
+  .cite-found, .cite-hint { margin-top: 4px; }
+  .cite-options { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+  .cite-options > div { flex: 1 1 150px; }
+  .cite-form { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+  .cite-form input { width: 20px; height: 20px; accent-color: var(--color-ink); }
+  .cite-place { padding-left: 10px; border-left: 3px solid var(--color-ink); }
+  .cite-place q { font-family: var(--font-display); font-size: 18px; }
+  .cite-result { font-weight: 700; }
+  .cite-result:empty { display: none; }
+  .cite-list > li { padding-block: 12px; border-top: 2px solid; }
+  .cite-list > li:last-child { border-bottom: 2px solid; }
+  .cite-title { font-weight: 700; line-height: 1.3; }
+  .cite-status { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; font-weight: 700; }
+  .cite-status span { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--color-ochre); }
+  li[data-status="questioned"] .cite-status span { background: var(--color-red); }
+  .cite-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 4px; }
+  .cite-text { min-width: 0; font-family: var(--font-display); font-size: 19px; line-height: 1.3; }
+  .cite-button { flex: none; min-width: 64px; min-height: 44px; padding-inline: 14px; border: 2px solid var(--color-ink); font-weight: 700; cursor: pointer; }
+  .cite-button:hover { background: var(--color-ink); color: var(--color-stock); }
+  .cite-button[aria-disabled="true"] { opacity: 0.5; cursor: default; background: none; color: inherit; }
+  .cite-foot { display: flex; flex-wrap: wrap; gap: 0 24px; }
+
+  /* ---- what a section should answer */
+  .guide { font-size: 17px; }
+  .guide summary { width: fit-content; min-height: 44px; padding-block: 9px; font-weight: 700; cursor: pointer; }
+  .guide summary:hover { color: var(--color-blue); }
+  .guide-body { display: grid; gap: 10px; max-width: 62ch; padding: 2px 0 14px 18px; border-left: 3px solid var(--color-ink); }
+  .guide-body ul { display: grid; gap: 6px; }
+  .guide-body li { position: relative; padding-left: 20px; line-height: 1.4; }
+  .guide-body li::before { content: ""; position: absolute; left: 0; top: 0.48em; width: 8px; height: 8px; border-radius: 50%; background: var(--color-ink); }
+
+  /* ---- length against a goal: one dot for each twentieth */
+  .word-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; font-size: 16px; }
+  .word-goal button { min-height: 44px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; white-space: nowrap; cursor: pointer; }
+  .word-goal button:hover { color: var(--color-blue); }
+  .word-goal input { width: 104px; min-height: 44px; padding-inline: 10px; border: 2px solid var(--color-ink); background: var(--color-stock); font-size: 17px; }
+  .word-goal input[aria-invalid="true"] { border-color: #b91c1c; }
+  .goal-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .goal-dots { display: flex; gap: 3px; }
+  .goal-dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--color-ink) 45%, transparent); }
+  .goal-dots i[data-on] { border-color: var(--color-blue); background: var(--color-blue); }
+  .goal-dots[data-reached] i { border-color: var(--color-teal); background: var(--color-teal); }
+
+  /* ---- keyboard shortcuts */
+  .shortcuts { width: min(920px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 3px solid var(--color-ink); background: var(--color-stock); color: var(--color-ink); }
+  .shortcuts::backdrop { background: color-mix(in srgb, var(--color-ink) 55%, transparent); }
+  .shortcuts-body { padding: 0 clamp(18px, 3vw, 36px) 32px; }
+  .shortcuts-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 16px 12px; background: var(--color-stock); border-bottom: 3px solid; }
+  .shortcuts-head h2 { font-size: clamp(28px, 4vw, 40px); font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+  .shortcuts-groups { columns: 2; column-gap: 48px; }
+  .shortcuts-groups section { break-inside: avoid; padding-top: 22px; }
+  .shortcuts-groups h3 { margin-bottom: 4px; font-size: 18px; font-weight: 700; }
+  .shortcuts-groups dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding-block: 7px; border-top: 1px solid color-mix(in srgb, var(--color-ink) 35%, transparent); font-size: 16px; }
+  .shortcuts-groups dd { flex: none; }
+  .shortcuts kbd { display: inline-block; min-width: 28px; margin-left: 4px; padding: 0 6px 1px; border: 1.5px solid var(--color-ink); font-family: var(--font-sans); font-size: 15px; font-weight: 700; text-align: center; }
+
+  @media (width < 720px) {
+    .shortcuts-groups { columns: 1; }
+    .shortcuts-groups dl > div { flex-wrap: wrap; gap: 4px 16px; }
+    .shortcuts-groups dd { flex: 0 1 auto; margin-left: auto; }
+  }
+}

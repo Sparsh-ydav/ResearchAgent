@@ -7,5 +7,5 @@ export function middleware(request: NextRequest) {
 
 /** Only pages with an account. The front page, robots.txt and figures don't depend on Supabase. */
 export const config = {
-  matcher: ["/projects/:path*", "/invite/:path*", "/login/:path*", "/guest", "/account"],
+  matcher: ["/projects/:path*", "/invite/:path*", "/login/:path*", "/guest", "/account/:path*", "/people/:path*"],
 };

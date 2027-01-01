@@ -38,22 +38,20 @@ export function CommentsPanel(props: Props) {
   const news = threads?.reduce((sum, t) => sum + (unread[t.id] ?? 0), 0) ?? 0;
 
   return (
-    <section aria-labelledby="comments-heading" className="border-t-[3px] border-ink pt-3">
-      <div className="flex flex-wrap items-center gap-x-3">
-        <h2 id="comments-heading" className="font-bold">
-          Comments
-        </h2>
-        <UnreadBadge count={news} of="" />
-      </div>
+    <section aria-labelledby="comments-heading">
+      <h2 id="comments-heading" className="sr-only">
+        Comments
+      </h2>
 
       {draft !== null && <Composer quote={draft} onSubmit={onSubmit} onCancel={onCancel} />}
 
-      <div role="group" aria-label="Show comments" className="mt-1 flex gap-x-5">
+      <div role="group" aria-label="Show comments" className="flex flex-wrap items-center gap-x-5">
         {[false, true].map((done) => (
           <button key={String(done)} type="button" aria-pressed={resolved === done} onClick={() => setResolved(done)} className="filter-tab">
             {done ? "Resolved" : "Open"} ({count(done)})
           </button>
         ))}
+        <UnreadBadge count={news} of="" />
       </div>
 
       {failed && (
@@ -90,7 +88,7 @@ function Composer({ quote, onSubmit, onCancel }: { quote: string; onSubmit: Prop
   return (
     <form
       noValidate
-      className="my-3 border-y-2 border-ink py-3"
+      className="mb-3 border-b-2 border-ink pb-4"
       onSubmit={async (event) => {
         event.preventDefault();
         if (sending) return;

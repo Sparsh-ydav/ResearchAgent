@@ -73,6 +73,16 @@ export function sentence(entry: LogEntry, names: Lookups): string {
       return `${who} invited ${String(p.email ?? "someone")}.`;
     case "invite.cancelled":
       return `${who} cancelled the invite to ${String(p.email ?? "someone")}.`;
+    case "member.left":
+      return `${quote(p.name)} left the project.`;
+    case "member.removed":
+      return `${who} removed ${quote(p.name)} from the project.`;
+    case "project.deleted":
+      return `${who} deleted the project.`;
+    case "project.restored":
+      return `${who} restored the project.`;
+    case "section.goal_set":
+      return p.to ? `${who} set a goal of ${wordLabel(Number(p.to))} for ${quote(p.title)}.` : `${who} removed the word goal of ${quote(p.title)}.`;
     case "member.renamed":
       return `${quote(p.from)} changed their name to ${quote(p.to)}.`;
     case "member.joined":
