@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { createProjectWithStudent } from "./helpers";
+import { expect } from "@playwright/test";
+import { createProjectWithStudent, test } from "./helpers";
 
 const PAGES = [
   { path: "/help", title: "Help" },
@@ -45,6 +45,17 @@ test("a phone shows the public pages without sideways scrolling", async ({ page 
     await page.goto(path);
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(extra, path).toBeLessThanOrEqual(0);
+    // The frame cuts off what sticks out, so the words are measured too.
+    const cut = await page.locator("main :is(h1, h2, h3, p, li, a, dt, dd, td):not(.sr-only)").evaluateAll((all) => {
+      const range = document.createRange();
+      return all
+        .filter((element) => {
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().right > innerWidth + 1;
+        })
+        .map((element) => element.textContent);
+    });
+    expect(cut, path).toEqual([]);
   }
 });
 

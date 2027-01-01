@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { strFromU8, unzipSync } from "fflate";
 import type { Database, Json } from "../../src/lib/database.types";
 import { pdfPages, pdfText } from "../pdf-text";
-import { createProjectWithStudent, newUserPage, uniqueEmail } from "./helpers";
+import { createProjectWithStudent, newUserPage, test, uniqueEmail } from "./helpers";
 
 type Client = SupabaseClient<Database>;
 
@@ -46,7 +46,10 @@ const generated = async (client: Client, projectId: string) =>
 // The dev server compiles a page on its first visit, which can outlast the wait for the first one below.
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
-  for (const path of ["/projects/new", `/projects/${randomUUID()}`]) await page.goto(path);
+  for (const path of ["/projects/new", `/projects/${randomUUID()}`]) {
+    await page.goto(path);
+    await page.waitForURL(`**${path}`); // the first visit opens a guest account on the way
+  }
   await page.close();
 });
 
@@ -116,10 +119,10 @@ test("a professor generates the viva package from everything the project recorde
   // A failure is announced, and the button still works afterwards.
   await prof.route("**/viva/package", (route) => route.abort(), { times: 1 });
   await prof.getByRole("button", { name: "Generate viva package" }).click();
-  await expect(prof.getByRole("status")).toContainText("We couldn't reach the server.");
+  await expect(prof.getByRole("region", { name: "Generate" }).getByRole("status")).toContainText("We couldn't reach the server.");
 
   await prof.getByRole("button", { name: "Generate viva package" }).click();
-  await expect(prof.getByRole("status")).toContainText("Your package is ready.", { timeout: 60_000 });
+  await expect(prof.getByRole("region", { name: "Generate" }).getByRole("status")).toContainText("Your package is ready.", { timeout: 60_000 });
   const download = async (name: RegExp) => {
     const [file] = await Promise.all([prof.waitForEvent("download"), prof.getByRole("link", { name }).click()]);
     return { name: file.suggestedFilename(), bytes: new Uint8Array(readFileSync(await file.path())) };
@@ -195,6 +198,6 @@ test("an empty project makes a package too, and each generation is a new one", a
   const first = await prof.getByTestId("latest-hash").textContent();
   await prof.getByRole("button", { name: "Generate a new package" }).press("Enter");
   await expect(prof.getByTestId("latest-hash")).not.toHaveText(first!, { timeout: 60_000 });
-  await expect(prof.getByRole("status")).toContainText("Your package is ready.");
+  await expect(prof.getByRole("region", { name: "Generate" }).getByRole("status")).toContainText("Your package is ready.");
   await prof.screenshot({ path: test.info().outputPath("viva.png"), fullPage: true });
 });

@@ -73,7 +73,7 @@ describe("yearOf", () => {
 });
 
 it("chooses round sizes for the legend", () => {
-  expect([0, 1, 10, 11, 21, 90, 101, 4000].map(dotScale)).toEqual([10, 10, 10, 20, 50, 100, 200, 5000]);
+  expect([0, 1, 10, 11, 21, 90, 101, 4000].map(dotScale)).toEqual([10, 10, 10, 15, 30, 100, 150, 4000]);
   expect(legendSteps(50)).toEqual([1, 10, 50]);
   expect(count(1, "reply", "replies")).toBe("1 reply");
   expect(count(1200, "edit")).toBe("1,200 edits");

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { createBrowserClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
-import { createProjectWithStudent } from "./helpers";
+import { createProjectWithStudent, test } from "./helpers";
 
 // What happens when things happen at the same moment. pgTAP runs in one transaction and can't show
 // this, so these tests call the database's functions as signed-in people would.

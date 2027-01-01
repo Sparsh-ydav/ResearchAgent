@@ -85,8 +85,8 @@ describe("activity", () => {
     expect(quiet.days.at(-1)).toEqual({ day: "2026-06-30", total: 3, dots: ["writing", "writing", "sources"] });
     expect(quiet.days.reduce((n, d) => n + d.total, 0)).toBe(3);
     const busy = activityChart(on("2026-06-29", 100), today);
-    expect(busy.per).toBe(8);
-    expect(busy.days.at(-2)!.dots).toHaveLength(13);
+    expect(busy.per).toBe(5);
+    expect(busy.days.at(-2)!.dots).toHaveLength(20);
     expect(activityChart([], today).per).toBe(1);
   });
 });

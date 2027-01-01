@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { TEXT_START, createProjectWithStudent } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { createProjectWithStudent, test, TEXT_START } from "./helpers";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -44,6 +44,10 @@ test("live edit, comment, reply, resolve", async ({ browser }) => {
   await expect(row).toContainText("Drafting"); // a comment isn't an edit
   await row.getByRole("link").click();
   await expect(threads(student).getByTestId("unread")).toHaveText("1 new");
+  await expect(student.getByRole("tab", { name: "Comments 1 open" })).toBeVisible();
+  // Going to the words brings their comment up, whatever the panel was showing.
+  await student.getByRole("tab", { name: "Versions" }).click();
+  await expect(threads(student)).toHaveCount(0);
   await highlight(student).click();
   await expect(threads(student)).toContainText("Surely not all of it?");
   await expect(student.getByTestId("unread")).toHaveCount(0); // now it has been seen

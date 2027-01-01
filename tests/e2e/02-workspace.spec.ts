@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { newUserPage, uniqueEmail } from "./helpers";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { newUserPage, test, uniqueEmail } from "./helpers";
 
 // Every test has its own project and people, so they can run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -243,6 +243,58 @@ test("a failed save says so and recovers, and unsent edits survive a reload", as
   await typeAfter(page, "Still here.", " Bye.");
   await page.getByRole("link", { name: "Drought and soil" }).click();
   await expect(text(other)).toHaveText("Safe. Unsent. Still here. Bye.");
+});
+
+test("the outline, the sections before and after, focus mode and the panel", async ({ browser }) => {
+  const { path, studentPage: student, profPage: prof } = await createProject(browser);
+  await Promise.all([student.goto(path("Introduction")), prof.goto(path("Abstract"))]);
+  const outline = (page: Page) => page.getByRole("navigation", { name: "Outline" });
+  const title = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
+
+  // The outline follows the text here, and the other sections for everyone.
+  await expect(outline(student).getByRole("list", { name: "Sections of the paper" }).getByRole("listitem")).toHaveCount(8);
+  await expect(outline(student).getByRole("link", { name: /Introduction/ })).toHaveAttribute("aria-current", "page");
+  await text(student).click();
+  await student.getByRole("button", { name: "Subheading", exact: true }).click();
+  await student.keyboard.type("Dry years");
+  const heading = outline(student).getByRole("button", { name: "Dry years" });
+  await expect(heading).toBeVisible();
+  await expect(outline(prof).getByRole("link", { name: /Introduction/ })).toContainText("2 words", { timeout: 15_000 });
+  await student.getByRole("button", { name: "Shortcuts" }).focus();
+  await heading.click();
+  await expect(text(student)).toBeFocused();
+
+  // A tool that can't be used says why.
+  await student.getByRole("button", { name: "Improve", exact: true }).focus();
+  await student.keyboard.press("Enter");
+  await expect(student.getByText("Select the words you want a suggestion for first.")).toBeVisible();
+
+  // Focus mode leaves the text, its tools and whether it is saved, also after a reload.
+  await student.getByRole("button", { name: "Focus", exact: true }).click();
+  await expect(outline(student)).toBeHidden();
+  await expect(student.getByRole("tablist")).toBeHidden();
+  await expect(student.getByRole("banner")).toBeHidden();
+  await expect(saveStatus(student)).toHaveText("Saved");
+  await student.reload();
+  await expect(student.getByRole("button", { name: "Leave focus mode" })).toBeVisible();
+  await expect(outline(student)).toBeHidden();
+  await text(student).focus();
+  await student.keyboard.press("Escape");
+  await expect(outline(student)).toBeVisible();
+
+  // The panel stays hidden too, until something has to be shown in it.
+  await student.getByRole("button", { name: "Hide panel" }).click();
+  await student.reload();
+  await expect(student.getByRole("button", { name: "Show panel" })).toBeVisible();
+  await student.getByRole("button", { name: "Cite", exact: true }).click();
+  await expect(student.getByRole("tab", { name: "Sources" })).toHaveAttribute("aria-selected", "true");
+
+  await student.getByRole("link", { name: "Next section" }).click();
+  await expect(title(student, "Literature Review")).toBeVisible();
+  await expect(text(student)).toBeVisible();
+  await student.keyboard.press("Alt+PageUp");
+  await expect(title(student, "Introduction")).toBeVisible();
+  await expect(text(student)).toBeFocused();
 });
 
 test("sections can be added, and reordered with only the keyboard", async ({ browser }) => {

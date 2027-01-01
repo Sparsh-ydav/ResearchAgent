@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { newUserPage, uniqueEmail } from "./helpers";
+import { expect } from "@playwright/test";
+import { newUserPage, test, uniqueEmail } from "./helpers";
 
 // Acceptance 1: Professor creates project → invites student → student accepts → both see the same project.
 test("professor creates a project, invites a student, and both see it", async ({ browser }) => {

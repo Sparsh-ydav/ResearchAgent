@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { createProjectWithStudent, newUserPage, uniqueEmail } from "./helpers";
+import { expect } from "@playwright/test";
+import { createProjectWithStudent, newUserPage, test, uniqueEmail } from "./helpers";
 
 test("a form with a mistake keeps what was typed, and goes to the mistake", async ({ browser }) => {
   const page = await newUserPage(browser, uniqueEmail("prof"), "/projects/new");
@@ -84,8 +84,8 @@ test("invites, sections, sources and names can be corrected, and all of it is re
   // A name.
   await student.goto("/account");
   await student.getByLabel("Full name").fill("Alice Chen");
-  await student.getByRole("button", { name: "Save name" }).click();
-  await expect(student.getByText("Name saved.")).toBeVisible();
+  await student.getByRole("button", { name: "Save profile" }).click();
+  await expect(student.getByText("Profile saved.")).toBeVisible();
   await prof.goto(projectPath);
   await expect(prof.getByTestId("members")).toContainText("Alice Chen");
 });

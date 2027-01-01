@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { LINE_START, SELECT_TO_LINE_END, createProjectWithStudent } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { createProjectWithStudent, LINE_START, SELECT_TO_LINE_END, test } from "./helpers";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -18,6 +18,7 @@ async function ask(page: Page, paragraph: number, kind: string) {
 
 async function open(prof: Page, student: Page, section: string, paragraphs: string[]) {
   await Promise.all([prof, student].map((page) => page.getByRole("link", { name: section }).click()));
+  await prof.getByRole("tab", { name: "Suggestions" }).click();
   await text(student).click();
   for (const [i, paragraph] of paragraphs.entries()) {
     if (i) await student.keyboard.press("Enter");
@@ -40,6 +41,7 @@ test("the student asks for two suggestions, and only the approved one enters the
 
   // Nothing changes by itself. The professor sees both, with what would change.
   await expect(items(prof)).toHaveCount(2);
+  await expect(prof.getByRole("tab", { name: "Suggestions 2 waiting" })).toBeVisible();
   await expect(highlight(prof)).toHaveCount(2);
   await expect(items(prof).first().locator("del")).toContainText("teh");
   await expect(items(prof).first().locator("ins")).toContainText("the");

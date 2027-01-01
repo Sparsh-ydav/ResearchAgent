@@ -1,8 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
-import { LINE_END, createProjectWithStudent } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { createProjectWithStudent, LINE_END, test } from "./helpers";
 
 const text = (page: Page) => page.locator(".ProseMirror");
 const versions = (page: Page) => page.getByTestId("versions").locator("> li");
+const openVersionsTab = (page: Page) => page.getByRole("tab", { name: "Versions" }).click();
 
 test("the student saves versions, compares them, and restores one while the professor watches", async ({ browser }) => {
   const { prof, student } = await createProjectWithStudent(browser);
@@ -16,6 +17,7 @@ test("the student saves versions, compares them, and restores one while the prof
   await student.keyboard.type("Every plot was fenced.");
 
   // Saving includes what was typed a moment ago.
+  await openVersionsTab(student);
   const save = student.getByRole("button", { name: "Save version" });
   await save.click();
   await expect(student.getByText("Version saved.")).toBeVisible();
@@ -66,6 +68,7 @@ test("the student saves versions, compares them, and restores one while the prof
   await prof.getByRole("button", { name: "Approve" }).click();
   await expect(prof.getByTestId("section-status")).toContainText("Approved");
 
+  await openVersionsTab(prof);
   await prof.getByRole("link", { name: "See versions" }).click();
   await expect(versions(prof)).toHaveCount(6);
   await expect(versions(prof).first()).toContainText("Changed to approved");
@@ -89,6 +92,7 @@ test("leaving while a version or a status is being saved works", async ({ browse
       if (route.request().method() === "POST") await held;
       await route.fallback();
     });
+    if (button === "Save version") await openVersionsTab(student);
     await student.getByRole("button", { name: button }).click();
     await sent;
     await student.getByRole("link", { name: /^Project / }).click();

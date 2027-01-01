@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { createProjectWithStudent, newUserPage, uniqueEmail } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { createProjectWithStudent, newUserPage, test, uniqueEmail } from "./helpers";
 
 // The smallest file that readers accept as a PDF.
 const PDF = Buffer.from(
@@ -122,4 +122,20 @@ test("only members can open the sources and their files", async ({ browser }) =>
   // Being a member of one project doesn't open another's file through its address.
   const other = await createProjectWithStudent(browser);
   expect((await other.student.request.get(filePath.replace(projectId, other.projectId))).status()).toBe(404);
+});
+
+test("on a phone the list comes before the form, which opens with a button", async ({ browser }) => {
+  const { student, projectPath } = await createProjectWithStudent(browser);
+  await student.setViewportSize({ width: 390, height: 844 });
+  await student.goto(`${projectPath}/sources`);
+  // With nothing to list yet, the form is open.
+  await student.getByRole("radio", { name: "Web address" }).check();
+  await student.getByRole("textbox", { name: "Web address" }).fill("https://example.org/a");
+  await add(student, "First source");
+  await student.reload();
+  await expect(student.getByRole("heading", { name: "First source" })).toBeVisible();
+  await expect(student.getByLabel("Title")).toBeHidden();
+  await student.getByRole("button", { name: "Open the form" }).click();
+  await expect(student.getByLabel("Title")).toBeVisible();
+  expect(await student.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

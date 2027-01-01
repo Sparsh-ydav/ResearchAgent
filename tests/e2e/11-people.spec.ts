@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { createProjectWithStudent, newUserPage, signIn, uniqueEmail } from "./helpers";
+import { expect } from "@playwright/test";
+import { createProjectWithStudent, newUserPage, signIn, test, uniqueEmail } from "./helpers";
 
 test("two people on a project see each other's profile, and strangers see nothing", async ({ browser }) => {
   const { prof, student, studentEmail, title } = await createProjectWithStudent(browser);

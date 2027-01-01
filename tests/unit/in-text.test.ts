@@ -146,10 +146,7 @@ describe("citationNumbers", () => {
     }
   });
 
-  it("gives a source that isn't approved the number it will have", () => {
-    const numbers = citationNumbers(all);
-    expect(Object.fromEntries(numbers)).toEqual({ a: 1, b: 2, d: 2, e: 3 });
-    const approved = all.map((s) => (s.id === "b" ? { ...s, status: "approved" as const } : s));
-    expect(citationNumbers(approved).get("b")).toBe(numbers.get("b"));
+  it("gives the others the next numbers, so no two are alike", () => {
+    expect(Object.fromEntries(citationNumbers(all))).toEqual({ a: 1, d: 2, b: 3, e: 4 });
   });
 });

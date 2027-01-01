@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { createProjectWithStudent, newUserPage, uniqueEmail } from "./helpers";
+import { expect } from "@playwright/test";
+import { createProjectWithStudent, newUserPage, test, uniqueEmail } from "./helpers";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -104,6 +104,13 @@ test("a student can be removed or leave, and the activity page tells it", async 
 
   const second = await createProjectWithStudent(browser);
   await second.student.goto("/projects");
+  // The smallest phones: nothing is wider than the screen, also where the page hides what sticks out.
+  const size = second.student.viewportSize()!;
+  await second.student.setViewportSize({ width: 320, height: 700 });
+  expect(await second.student.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const next = (await second.student.getByRole("link", { name: /writing/ }).first().boundingBox())!;
+  expect(next.x + next.width).toBeLessThanOrEqual(320);
+  await second.student.setViewportSize(size);
   await second.student.getByRole("button", { name: `Leave ${second.title}` }).click();
   await second.student.getByRole("dialog").getByRole("button", { name: "Leave project" }).click();
   await expect(second.student.getByTestId("notice")).toContainText("You left the project.");
