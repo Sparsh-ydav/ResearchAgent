@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
+import Link from "@/components/link";
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { UnreadBadge } from "@/components/unread";
@@ -44,14 +45,16 @@ type Props = {
   /** Unread comments per section. */
   unread: Record<string, number>;
   editor: Editor | null;
+  /** The text as stored, for until the editor has started. */
+  still: Node | null;
   onJump(heading: number): void;
 };
 
 /** The whole paper at a glance: every section in order, and the headings of the one that is open. */
-export function Outline({ projectId, sectionId, sections, unread, editor, onJump }: Props) {
+export function Outline({ projectId, sectionId, sections, unread, editor, still, onJump }: Props) {
   const saved = sections.find((s) => s.id === sectionId)?.word_count ?? 0;
   const live = useFromText(editor, wordsIn, saved);
-  const headings = useFromText(editor, headingsIn, NO_HEADINGS, sameHeadings);
+  const headings = useFromText(editor, headingsIn, () => (still ? headingsIn(still) : NO_HEADINGS), sameHeadings);
 
   // In a long paper the open section may be far down the list.
   const list = useRef<HTMLOListElement>(null);

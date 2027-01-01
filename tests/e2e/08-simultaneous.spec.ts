@@ -85,7 +85,8 @@ test("everyone working at once causes no deadlock, lost edit or broken log", asy
     check(r);
     if (r.data?.status === "saved") saves++;
   };
-  const comment = async (client: Client, position: number) => {
+  // An edit that arrives first wins, so a comment tries again on the newer text.
+  const comment = async (client: Client, position: number, tries = 5): Promise<void> => {
     const s = await section(client, projectId, position);
     const text = (s.content as { content: { content?: { text: string }[] }[] }).content[0].content?.map((n) => n.text).join("");
     if (!text) return;
@@ -94,7 +95,7 @@ test("everyone working at once causes no deadlock, lost edit or broken log", asy
     // Refused when the section already carries another comment's mark, which this simple edit would drop.
     if (r.error?.message.includes("select some text")) return;
     check(r);
-    if (r.data?.status !== "saved") return;
+    if (r.data?.status !== "saved") return tries > 1 ? comment(client, position, tries - 1) : undefined;
     comments++;
     await Promise.all([
       professor.rpc("reply_to_thread", { p_thread_id: id, p_body: "a" }).then(check),

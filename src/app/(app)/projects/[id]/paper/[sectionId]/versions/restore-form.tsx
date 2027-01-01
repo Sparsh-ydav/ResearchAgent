@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { FormStatus } from "@/components/form-status";
 import { restoreVersion, type ActionResult } from "../../actions";

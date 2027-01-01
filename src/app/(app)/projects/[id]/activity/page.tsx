@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Avatar } from "@/components/site/avatar";
 import { ACTIVITY_KINDS, CHART_DAYS, byDay, kindOf } from "@/lib/activity";
 import { everyRow } from "@/lib/comments";

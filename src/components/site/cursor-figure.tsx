@@ -9,6 +9,16 @@ import { followPointer, liveDots } from "./live-dots";
 /** Room around the figure for dots that drift or are pushed past its edge. */
 const MARGIN = 90;
 
+/** Safari has no requestIdleCallback. */
+function whenIdle(work: () => void) {
+  if (!window.requestIdleCallback) {
+    const timer = setTimeout(work, 200);
+    return () => clearTimeout(timer);
+  }
+  const wait = requestIdleCallback(work, { timeout: 1500 });
+  return () => cancelIdleCallback(wait);
+}
+
 /**
  * A figure on an app page. It arrives as an image, so pages stay small enough to stream in one
  * piece and the figure shows even without WebGL; then it comes alive like the one on the front
@@ -24,15 +34,23 @@ export function FigureImage({ kind, seed = 1, size, className = "" }: { kind: nu
     const dots = () => asPrinted(figure(kind, PRINT[size], seed));
     if (size === "small") return wakeOnHover(element, element.closest("li") ?? element, dots);
 
-    const live = liveDots(canvas.current!, element, dots());
-    if (!live) return;
-    live.paint();
-    picture.style.opacity = "0";
-    const unfollow = followPointer(element.parentElement!, live);
+    // The picture is there already, so the page's buttons and text get the browser's attention first.
+    let stop = () => {};
+    const unwait = whenIdle(() => {
+      const live = liveDots(canvas.current!, element, dots());
+      if (!live) return;
+      live.paint();
+      picture.style.opacity = "0";
+      const unfollow = followPointer(element.parentElement!, live);
+      stop = () => {
+        unfollow();
+        live.stop();
+        picture.style.opacity = "";
+      };
+    });
     return () => {
-      unfollow();
-      live.stop();
-      picture.style.opacity = "";
+      unwait();
+      stop();
     };
   }, [kind, seed, size]);
 

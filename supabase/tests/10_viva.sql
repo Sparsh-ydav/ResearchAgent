@@ -48,8 +48,9 @@ select is(tests.viva('{sections,1,content}'), (tests.section()).content, 'with t
 select results_eq($$ select tests.ids('versions') $$, $$ select id::text from public.section_versions where project_id = tests.id('p') order by section_id, number $$, 'all versions');
 select results_eq($$ select tests.ids('sources') $$, array[tests.val('source')], 'this project''s sources only');
 select set_eq($$ select tests.ids('people') $$, array[tests.val('prof'), tests.val('student')], 'its people');
+-- Requests made in the same instant may come in either order.
 select results_eq(
-  $$ select e ->> 'id', e ->> 'original', e ->> 'suggested', e ->> 'model', e ->> 'decision', e ->> 'note', e ->> 'requested_by', e ->> 'decided_by' from jsonb_array_elements(tests.viva('{ai}')) e $$,
+  $$ select e ->> 'id', e ->> 'original', e ->> 'suggested', e ->> 'model', e ->> 'decision', e ->> 'note', e ->> 'requested_by', e ->> 'decided_by' from jsonb_array_elements(tests.viva('{ai}')) e order by 2 $$,
   $$ values (tests.val('s1'), 'One', 'First', 'model-1', 'rejected', 'No', tests.val('student'), tests.val('prof')), (tests.val('s2'), 'three', null, null, null, null, tests.val('student'), null) $$,
   'every AI request, including one that was never answered');
 select results_eq(

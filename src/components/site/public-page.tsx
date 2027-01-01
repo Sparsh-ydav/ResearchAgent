@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { publicEnv } from "@/lib/env";
 import { SiteFooter } from "./site-footer";
 

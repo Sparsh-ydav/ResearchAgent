@@ -126,6 +126,16 @@
   .cursor-figure { position: relative; display: block; }
   .cursor-figure > img { display: block; width: 100%; height: auto; }
 
+  /* Student or professor: two boxes, side by side where they fit. */
+  .role-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .role-box { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 2px solid var(--color-ink); background: var(--color-ground); cursor: pointer; }
+  .role-box input { flex: none; width: 20px; height: 20px; margin-top: 4px; accent-color: var(--color-blue); }
+  .role-box:hover { background: var(--color-stock); }
+  .role-box:has(:checked) { background: var(--color-stock); box-shadow: inset 0 0 0 2px var(--color-ink); }
+  .role-box:has([data-missing]) { border-color: var(--color-red-700); }
+  .role-box:has(:focus-visible) { outline: 3px solid var(--color-blue); outline-offset: 3px; }
+  .role-box input:focus-visible { outline: none; }
+
   .sheet { position: relative; isolation: isolate; overflow: hidden; padding: calc(var(--u) * 3.4) var(--edge) 72px; }
   .sheet-title { font-size: clamp(56px, calc(var(--u) * 10), 176px); max-width: 100%; overflow-wrap: anywhere; -webkit-text-stroke: 0.13em var(--color-ground); paint-order: stroke fill; }
   .sheet-title[data-long="1"] { font-size: clamp(42px, calc(var(--u) * 6), 106px); line-height: 0.9; letter-spacing: -0.045em; max-width: 13em; }
@@ -240,9 +250,12 @@
   }
 }
 
+/* A page is on its way (link.tsx). Waits a moment, so that quick pages don't flash it. */
+.on-its-way { position: fixed; z-index: 60; inset: 0 0 auto; height: 4px; background: var(--color-blue); transform-origin: left; animation: on-its-way 8s 0.12s cubic-bezier(0.1, 0.7, 0.2, 1) both; pointer-events: none; }
+@keyframes on-its-way { from { transform: scaleX(0); } 4% { transform: scaleX(0.25); } to { transform: scaleX(0.94); } }
 @keyframes fig-in { from { opacity: 0; } }
 @keyframes seal-in { from { transform: scale(0); } }
 @keyframes ping { to { transform: scale(3.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .site *, .site *::after { animation: none !important; transition: none !important; }
+  .site *, .site *::after, .on-its-way { animation: none !important; transition: none !important; }
 }

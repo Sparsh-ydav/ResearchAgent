@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { publicEnv } from "@/lib/env";
 import { MOTTO, MOTTO_HASH } from "./motto";
 import { Seal } from "./seal";

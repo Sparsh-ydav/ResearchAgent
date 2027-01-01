@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { SessionWatch } from "@/components/session/session-watch";
 import { AccountMenu } from "@/components/site/account-menu";
 import { SiteFooter } from "@/components/site/site-footer";

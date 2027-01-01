@@ -23,7 +23,7 @@ export type OutlineSection = {
  * Something read from the text, looked at again shortly after each change. Typing doesn't wait for it,
  * and only the component that uses it is drawn again, and only when it differs. `read` must be stable.
  */
-export function useFromText<T>(editor: Editor | null, read: (doc: Node) => T, initial: T, same: (a: T, b: T) => boolean = Object.is): T {
+export function useFromText<T>(editor: Editor | null, read: (doc: Node) => T, initial: T | (() => T), same: (a: T, b: T) => boolean = Object.is): T {
   const [value, setValue] = useState(initial);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

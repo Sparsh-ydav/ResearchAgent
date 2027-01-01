@@ -2,7 +2,7 @@
 // by a lawyer, and they name no legal entity and no governing law. Have them checked before you rely
 // on them.
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Sheet } from "@/components/sheet";
 import { Contact, LastUpdated, PublicPage, Leaflet, type Topic } from "@/components/site/public-page";
 

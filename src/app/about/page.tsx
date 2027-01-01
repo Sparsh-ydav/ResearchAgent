@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { StatusMark } from "@/components/editor/status-mark";
 import { Avatar } from "@/components/site/avatar";
 import { FigureImage } from "@/components/site/cursor-figure";

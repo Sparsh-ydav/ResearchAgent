@@ -2,6 +2,8 @@ import { createField } from "./dot-field";
 import type { Dots } from "./figures";
 
 const TRAVEL_MS = 1900;
+/** Left alone, a dot moves less than a pixel in this time, so drawing more often shows nothing new. */
+const DRIFT_MS = 30;
 
 /**
  * Brings a canvas of dots to life: they drift, make room for the pointer, and fly when asked to.
@@ -26,6 +28,11 @@ export function liveDots(
   let target = 0;
 
   const loop = (now: number) => {
+    const moving = state.t < 1 || target > 0 || state.probe[2] > 0.01;
+    if (last && !moving && !calm.matches && visible && now - last < DRIFT_MS) {
+      raf = requestAnimationFrame(loop);
+      return;
+    }
     const dt = Math.min(now - (last || now), 50);
     last = now;
     state.t = calm.matches ? 1 : Math.min(1, state.t + dt / TRAVEL_MS);

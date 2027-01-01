@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { saveVersion, type ActionResult } from "@/app/(app)/projects/[id]/paper/actions";
 import { FormStatus } from "@/components/form-status";
 import type { SyncSession } from "@/lib/sync/session";

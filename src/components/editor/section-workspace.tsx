@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
@@ -14,8 +14,10 @@ import { viewerNames, wordLabel, type Member } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
 import { loadSuggestions, passageProblem } from "@/lib/suggestions";
 import { addAnchor, anchoredPassages, newAnchorId, removeAnchor, trimRange, type AnchorName } from "@/lib/sync/marks";
+import { parseDoc } from "@/lib/sync/schema";
 import { parseStepsMessage } from "@/lib/sync/session";
 import { stepFetcher } from "@/lib/sync/steps";
+import { PaperText } from "@/components/paper-text";
 import { titleSize } from "@/components/sheet";
 import { CitePanel } from "./cite-panel";
 import { CommentsPanel } from "./comments-panel";
@@ -114,6 +116,15 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
     else setSheet("panel");
   }
 
+  // Shown until the editor has started, so the page opens with its text in place.
+  const still = useMemo(() => {
+    try {
+      return parseDoc(section.content);
+    } catch {
+      return null; // the editor says so
+    }
+  }, [section.content]);
+
   const { phase, editor, session, status } = useLiveEditor({
     sectionId: section.id,
     userId,
@@ -146,7 +157,11 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
       }
     };
     // Until the top of the site has scrolled away, there is that much less room beside the text.
-    const lift = () => root.current?.style.setProperty("--lift", `${Math.max(0, root.current.getBoundingClientRect().top)}px`);
+    let lifted = -1;
+    const lift = () => {
+      const top = Math.max(0, root.current?.getBoundingClientRect().top ?? 0);
+      if (top !== lifted) root.current?.style.setProperty("--lift", `${(lifted = top)}px`);
+    };
     const observer = new ResizeObserver(() => {
       measure();
       lift();
@@ -535,7 +550,7 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
               Close<span className="sr-only"> the outline</span>
             </button>
           </div>
-          <Outline projectId={projectId} sectionId={section.id} sections={sections} unread={unreadBySection} editor={editor} onJump={jumpTo} />
+          <Outline projectId={projectId} sectionId={section.id} sections={sections} unread={unreadBySection} editor={editor} still={still} onJump={jumpTo} />
         </nav>
 
         <div className="workspace-page" inert={covered}>
@@ -571,7 +586,13 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
                   <Guide editor={editor} title={facts.title} saved={words} canEdit={!isProfessor} />
                 </div>
 
-                {editor ? <EditorContent editor={editor} /> : <p className="font-sans text-lg">{phase === "restoring" ? "Bringing back your unsaved edits…" : "Opening the text…"}</p>}
+                {editor ? (
+                  <EditorContent editor={editor} />
+                ) : still && phase !== "restoring" ? (
+                  <PaperText doc={still} />
+                ) : (
+                  <p className="font-sans text-lg">{phase === "restoring" ? "Bringing back your unsaved edits…" : "Opening the text…"}</p>
+                )}
                 {isProfessor && editor && !written && <p className="font-sans text-lg">Nothing written yet.</p>}
               </>
             )}

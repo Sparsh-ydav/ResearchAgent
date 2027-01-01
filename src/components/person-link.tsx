@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Avatar } from "@/components/site/avatar";
 
 /** Someone's disc and name, leading to their profile. For member lists and logs. */

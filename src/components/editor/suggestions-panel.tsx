@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { decideSuggestion } from "@/app/(app)/projects/[id]/paper/actions";
 import { FormStatus } from "@/components/form-status";
 import { WordDiff } from "@/components/word-diff";
