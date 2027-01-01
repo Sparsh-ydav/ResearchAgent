@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import NextLink, { useLinkStatus } from "next/link";
 
 /** Pages without anyone's data. They are ready-made, so fetching them ahead costs nothing. */
-const READY_MADE = /^\/(help|about|privacy|terms)?(#|$)/;
+const READY_MADE = /^\/(help|about|privacy|terms|contact)?(#|$)/;
 
 /**
  * Every link within the site. A bar at the top of the window answers a click until the page is there.

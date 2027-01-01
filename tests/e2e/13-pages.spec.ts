@@ -6,8 +6,9 @@ const PAGES = [
   { path: "/about", title: "Show your working." },
   { path: "/privacy", title: "Privacy" },
   { path: "/terms", title: "Terms" },
+  { path: "/contact", title: "Contact us" },
 ];
-const LINKS = ["Projects", "Help", "About", "Privacy", "Terms"];
+const LINKS = ["Projects", "Help", "About", "Privacy", "Terms", "Contact"];
 
 test("anyone can read the public pages, and looking opens no account", async ({ page, context }) => {
   for (const { path, title } of PAGES) {

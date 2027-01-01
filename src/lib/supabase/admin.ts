@@ -5,7 +5,7 @@ import { publicEnv } from "@/lib/env";
 
 /**
  * Acts as the server itself and bypasses row level security. Only for record_ai_suggestion(), after
- * request_ai_suggestion() has checked the student.
+ * request_ai_suggestion() has checked the student, and for send_contact_message(), which anyone may use.
  */
 export function createAdminClient() {
   const key = process.env.SUPABASE_SECRET_KEY;

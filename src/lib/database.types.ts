@@ -388,6 +388,11 @@ export type Database = {
         Args: { p_request_id: string; p_suggested: string; p_model: string; p_prompt_version: string };
         Returns: undefined;
       };
+      /** Needs the secret key: the server only. */
+      send_contact_message: {
+        Args: { p_name: string; p_email: string; p_message: string };
+        Returns: undefined;
+      };
       decide_ai_suggestion: {
         Args: {
           p_suggestion_id: string;

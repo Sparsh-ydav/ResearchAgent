@@ -25,10 +25,11 @@ const VISIBLE: [what: string, who: string][] = [
   ["Which section you have open now", "People who have the same project open. It isn’t kept."],
   ["When you last read a comment thread", "Only you."],
   ["The title of a deleted project, and who deleted it", "The people who were on it."],
+  ["A message sent from the contact page", "Only the person who runs this site."],
 ];
 
 const PLACES: [place: string, what: string][] = [
-  ["Supabase", "The database, the PDFs and the sign-in system. For each sign-in it also notes the time, the IP address and the browser."],
+  ["Supabase", "The database, the PDFs, messages from the contact page and the sign-in system. For each sign-in it also notes the time, the IP address and the browser."],
   ["The company that hosts this site", "It sends you the pages, so it sees your IP address and which page you asked for, as any web host does."],
   ["The email service", "Your address and the message, when a sign-in link or an invite is sent."],
   ["Google’s Gemini", "Passages that a student asks a suggestion for, if suggestions are switched on."],
@@ -75,6 +76,7 @@ const TOPICS: Topic[] = [
           <li>Whether you said you are mostly a student or a professor.</li>
           <li>Your profile, if you fill it in: where you work or study, your field, a few lines about you, a website and an ORCID iD.</li>
           <li>A daily total of how much you added, so that one account can&apos;t fill the site.</li>
+          <li>If you write to us on the contact page: the name, email address and message you enter there, and the time.</li>
         </ul>
         <h3>In a project</h3>
         <ul>
@@ -185,6 +187,7 @@ const TOPICS: Topic[] = [
           Nothing is deleted by itself after a time. Projects and accounts stay until someone deletes or closes them, and guest accounts stay too, even when
           their cookie is gone.
         </p>
+        <p>Messages from the contact page stay until the person who runs this site deletes them.</p>
         <p>
           Inside a project, edits, versions, comments, suggestions and the record can&apos;t be changed or deleted one by one, not even by the professor. They
           are the evidence for a viva. So don&apos;t put anything in a project that may have to be taken out later.
@@ -225,6 +228,7 @@ const TOPICS: Topic[] = [
           They can&apos;t be edited, because changing one line would break the fingerprint of every later one. Viva packages that were downloaded before also
           keep what they held.
         </p>
+        <p>Messages you sent from the contact page aren&apos;t tied to your account, so closing it doesn&apos;t erase them. Ask, and they will be.</p>
         <p>If the database has backups, what was erased stays in them until they are replaced.</p>
       </>
     ),
@@ -252,7 +256,7 @@ const TOPICS: Topic[] = [
             <strong>Erase it.</strong> Close your account at the bottom of <Link href="/account" prefetch={false}>your account page</Link>. <a href="#endings">Some lines stay</a>, as described above.
           </li>
           <li>
-            <strong>Object or complain.</strong> Write to us first if you like. You may also be able to complain to the data protection authority where you live.
+            <strong>Object or complain.</strong> <Link href="/contact">Write to us</Link> first if you like. You may also be able to complain to the data protection authority where you live.
           </li>
         </ul>
       </>
@@ -265,6 +269,10 @@ const TOPICS: Topic[] = [
       <>
         <p>
           To ask what is stored about you, or to have something corrected or erased that you can&apos;t change yourself, contact <Contact />.
+        </p>
+        <p>
+          Your message is stored with the name and email address you enter and the time. Only the person who runs this site can read it. It stays until they
+          delete it, and you can ask for that.
         </p>
         <p>When this page changes, the date at the top changes with it.</p>
       </>

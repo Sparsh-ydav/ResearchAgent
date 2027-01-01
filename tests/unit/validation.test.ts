@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inviteUrl, isValidEmail, normalizeEmail, parseProjectInput } from "@/lib/validation";
+import { inviteUrl, isValidEmail, normalizeEmail, parseContactInput, parseProjectInput } from "@/lib/validation";
 
 const form = (o: Record<string, string>) => new Map(Object.entries(o));
 const TODAY = new Date("2026-12-19T12:00:00Z");
@@ -56,5 +56,21 @@ describe("email helpers", () => {
 describe("inviteUrl", () => {
   it("builds an encoded link without double slashes", () => {
     expect(inviteUrl("http://localhost:3000/", "ab/c")).toBe("http://localhost:3000/invite/ab%2Fc");
+  });
+});
+
+describe("parseContactInput", () => {
+  it("trims a message and counts a line break once", () => {
+    const message = `${"x".repeat(2499)}\r\n${"y".repeat(2500)}`;
+    expect(parseContactInput(form({ name: " Ada ", email: " Ada@Example.org ", message }))).toEqual({
+      ok: true,
+      value: { name: "Ada", email: "ada@example.org", message: message.replace("\r\n", "\n") },
+    });
+  });
+  it("names every field with a problem", () => {
+    const empty = parseContactInput(form({ name: " ", message: "\n" }));
+    expect(!empty.ok && Object.keys(empty.errors).sort()).toEqual(["email", "message", "name"]);
+    const long = parseContactInput(form({ name: "x".repeat(121), email: "a@b.cd", message: "x".repeat(5001) }));
+    expect(!long.ok && Object.keys(long.errors).sort()).toEqual(["message", "name"]);
   });
 });

@@ -1,5 +1,4 @@
 import Link from "@/components/link";
-import { publicEnv } from "@/lib/env";
 import { SiteFooter } from "./site-footer";
 
 const PAGES = [
@@ -80,17 +79,16 @@ export function Leaflet({ topics, group }: { topics: Topic[]; /** Who these topi
   );
 }
 
-/** Who to write to. Without an address set, it says so in words. */
+/** Who to write to, inside a sentence. */
 export function Contact() {
-  const address = publicEnv.contactEmail();
-  return address ? <a href={`mailto:${address}`}>{address}</a> : <>the person who runs this site</>;
+  return <Link href="/contact">the person who runs this site</Link>;
 }
 
 /** The privacy page and the terms change together with the app. Update this when their text changes. */
 export function LastUpdated() {
   return (
     <p className="mt-6 text-base">
-      Last updated <time dateTime="2026-12-31">31 December 2026</time>
+      Last updated <time dateTime="2027-01-02">2 January 2027</time>
     </p>
   );
 }

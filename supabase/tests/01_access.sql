@@ -84,7 +84,7 @@ select results_eq($$ select tbl from tests.rows_seen('student') where n = 0 $$, 
 select tests.sign_in('anon');
 select throws_ok(format('select * from public.%I', tbl), '42501', null, 'anon can''t read ' || tbl)
 from unnest(array['users', 'projects', 'project_members', 'invites', 'activity_log', 'sections', 'section_steps', 'sources',
-  'comment_threads', 'comments', 'comment_reads', 'ai_requests', 'ai_suggestions', 'ai_suggestion_decisions', 'section_versions']) tbl;
+  'comment_threads', 'comments', 'comment_reads', 'ai_requests', 'ai_suggestions', 'ai_suggestion_decisions', 'section_versions', 'contact_messages']) tbl;
 
 -- ---- calling functions on someone else's project
 select tests.as_owner();

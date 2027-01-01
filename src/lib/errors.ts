@@ -68,6 +68,8 @@ const KNOWN = [
   "a project needs its professor: delete the project instead",
   "you supervise a project that others have worked in: delete it first",
   "a word goal must be 1 to 100,000 words",
+  "a message must be 1 to 5,000 characters",
+  "too many messages were sent today, please try again tomorrow",
 ];
 
 export function friendlyDbError(err: { message?: string } | null | undefined, fallback = "Something went wrong. Please try again."): string {

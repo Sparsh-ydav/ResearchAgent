@@ -1,9 +1,6 @@
 "use client";
 
-import { publicEnv } from "@/lib/env";
-
 export function PageError({ error }: { error: Error & { digest?: string } }) {
-  const contact = publicEnv.contactEmail();
   return (
     <div className="sheet grow">
       {/* A still picture: whatever broke, this page should need as little as possible. */}
@@ -30,13 +27,9 @@ export function PageError({ error }: { error: Error & { digest?: string } }) {
         {error.digest && (
           <p className="mt-6 text-base">
             If it keeps happening, tell{" "}
-            {contact ? (
-              <a href={`mailto:${contact}`} className="font-bold underline underline-offset-4">
-                {contact}
-              </a>
-            ) : (
-              "the person who runs this site"
-            )}{" "}
+            <a href="/contact" className="font-bold underline underline-offset-4">
+              the person who runs this site
+            </a>{" "}
             and mention code {error.digest}.
           </p>
         )}

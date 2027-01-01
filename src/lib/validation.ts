@@ -63,6 +63,24 @@ export function parseProjectInput(form: { get(name: string): unknown }, today = 
   return { ok: true, value: { title, description, deadline, citation_style: style as CitationStyle } };
 }
 
+export type ContactInput = { name: string; email: string; message: string };
+
+/** A message from the contact page, with the same limits as the database. */
+export function parseContactInput(form: { get(name: string): unknown }): ParseResult<ContactInput> {
+  const errors: FieldErrors<ContactInput> = {};
+  const str = (k: string) => String(form.get(k) ?? "").trim();
+  // Browsers send a line break as two characters. The box counts it as one, and so does this.
+  const value = { name: str("name"), email: normalizeEmail(form.get("email")), message: str("message").replaceAll("\r\n", "\n") };
+
+  if (!value.name) errors.name = "Enter your name.";
+  else if (value.name.length > 120) errors.name = "Name must be 120 characters or fewer.";
+  if (!isValidEmail(value.email)) errors.email = "Enter a full email address, like name@university.ac.uk.";
+  if (!value.message) errors.message = "Write a message.";
+  else if (value.message.length > 5000) errors.message = "Message must be 5,000 characters or fewer.";
+
+  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value };
+}
+
 export function inviteUrl(siteUrl: string, token: string): string {
   return `${siteUrl.replace(/\/+$/, "")}/invite/${encodeURIComponent(token)}`;
 }

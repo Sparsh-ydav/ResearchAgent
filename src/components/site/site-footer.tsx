@@ -1,5 +1,4 @@
 import Link from "@/components/link";
-import { publicEnv } from "@/lib/env";
 import { MOTTO, MOTTO_HASH } from "./motto";
 import { Seal } from "./seal";
 
@@ -9,11 +8,11 @@ const PAGES = [
   ["/about", "About"],
   ["/privacy", "Privacy"],
   ["/terms", "Terms"],
+  ["/contact", "Contact"],
 ];
 
 /** The foot of every page, the writing screen included, so it is still and in one colour. */
 export function SiteFooter() {
-  const contact = publicEnv.contactEmail();
   return (
     <footer className="site-footer">
       <div className="site-footer-seal">
@@ -35,13 +34,6 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
-            {contact && (
-              <li>
-                <a href={`mailto:${contact}`} className="[overflow-wrap:anywhere]">
-                  {contact}
-                </a>
-              </li>
-            )}
           </ul>
         </nav>
       </div>

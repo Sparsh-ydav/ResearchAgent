@@ -37,7 +37,7 @@ The type is STIX Two Text, drawn for scientific publishing, with Schibsted Grote
 
 ### Public pages
 
-These open for everyone, signed in or not, and don't need Supabase. Every page of the site links to them from its footer.
+These open for everyone, signed in or not, and don't need Supabase, apart from sending a message. Every page of the site links to them from its footer.
 
 | Page | What it does |
 |------|--------------|
@@ -45,8 +45,11 @@ These open for everyone, signed in or not, and don't need Supabase. Every page o
 | `/about` | What the site is for, how the record works, and what it doesn't prove |
 | `/privacy` | What is stored, where, for how long, and who can see it |
 | `/terms` | The rules for using the site |
+| `/contact` | A form for writing to whoever runs the site |
 
 Their shared frame is `public-page.tsx`, and their rules are in `pages.css`, both in the kit. `/help` names buttons and labels as the app prints them, so change them together. `/privacy` has to change whenever something new is stored or sent elsewhere.
+
+Messages from `/contact` go to the `contact_messages` table, which only the site's owner can read, in Supabase's table editor. The server adds them with `SUPABASE_SECRET_KEY`. It takes 5 a day from one address and 200 in all.
 
 ## Workspace
 
@@ -329,7 +332,7 @@ erDiagram
 ## Project layout
 
 ```
-src/app/                Next.js routes (login, auth/confirm, projects, invite, help, about, privacy, terms)
+src/app/                Next.js routes (login, auth/confirm, projects, invite, help, about, privacy, terms, contact)
 src/components/         shared UI, the figure kit and the editor
 src/lib/                env, Supabase clients, validation, DB types
 src/lib/ai/             the request to the AI model, and checks on its answer
