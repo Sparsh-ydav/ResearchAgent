@@ -17,9 +17,9 @@ Paper search, plagiarism checking and journal matching are out of scope.
 
 ## Sign-in
 
-Sign-in is optional for now. A visitor without a session gets a temporary guest account tied to that browser and lands straight on Projects. Guests are real users, so roles and row-level security still apply. Email sign-in at `/login` also works, and is needed to accept an invite because invites are bound to an email address. The switch is in [`src/lib/auth-mode.ts`](src/lib/auth-mode.ts).
+Sign-in is optional for now. A visitor without a session gets a temporary guest account tied to that browser and lands straight on Projects. Guests are real users, so roles and row-level security still apply. Email sign-in at `/login` also works, and is needed to accept an invite because invites are bound to an email address. Signing in asks whether someone is a student or a professor: that decides what they see first, never what they may do. The switch is in [`src/lib/auth-mode.ts`](src/lib/auth-mode.ts).
 
-A guest who signs in with a new email address keeps their projects. A signed-in person whose session ends is asked to sign in again and is never turned into a guest. Guests can create 5 projects and can't store PDF files.
+A guest who signs in with a new email address keeps their projects. A signed-in person whose session ends is asked to sign in again and is never turned into a guest. “Try as a student” opens a practice project with a made-up professor, which only its owner can open and delete. Guests can create 5 projects and can't store PDF files.
 
 ## Interface
 
@@ -55,6 +55,7 @@ A project's page lists every section of the paper with its status, word count, l
 | Page | What it does |
 |------|--------------|
 | `/projects` | Your projects, and what is waiting for you in each |
+| `/practice` | Opens your own practice project, to try writing as a student |
 | `/projects/deleted` | Deleted projects, to restore or remove for good |
 | `/projects/[id]` | Progress of every section, live |
 | `/projects/[id]/paper/[sectionId]` | Students write, with autosave. Professors read the same text live and change its status |

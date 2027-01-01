@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { SignInForm } from "@/components/session/sign-in-form";
 
-type Props = Pick<React.ComponentProps<typeof SignInForm>, "next" | "address" | "button" | "canRemember">;
+type Props = Pick<React.ComponentProps<typeof SignInForm>, "next" | "address" | "button" | "canRemember" | "askRole">;
 
 /** The form on a sign-in page. When the link is opened in another tab, this one moves on too. */
 export function LoginForm(props: Props) {

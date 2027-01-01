@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hasEnded } from "@/lib/supabase/session";
+import type { UsualRole } from "@/lib/usual-role";
 
 let opening: Promise<boolean> | null = null;
 
@@ -10,13 +11,13 @@ let opening: Promise<boolean> | null = null;
  * Once per page load, even if React starts the effect twice. An existing session is kept, also when
  * it can't be checked just now: a new account would overwrite the only key to the old one.
  */
-function openOnce() {
+function openOnce(role: UsualRole | null) {
   return (opening ??= (async () => {
     const { auth } = createClient();
     const { data, error: unsure } = await auth.getSession();
     if (data.session) return true;
     if (unsure && !hasEnded(unsure)) return false;
-    const { error } = await auth.signInAnonymously();
+    const { error } = await auth.signInAnonymously(role ? { options: { data: { usual_role: role } } } : undefined);
     if (error) console.error("Couldn't open a guest account:", error.message);
     else await fetch("/auth/keep", { method: "POST" }).catch(() => {});
     return !error;
@@ -31,7 +32,7 @@ export function OpenGuest({ next }: { next: string }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    openOnce().then((ok) => {
+    openOnce(next === "/practice" ? "student" : null).then((ok) => {
       if (ok) window.location.replace(next);
       else setFailed(true);
     });

@@ -8,6 +8,7 @@ import { parseProfileInput, type ProfileInput } from "@/lib/profile";
 import { deleteFiles } from "@/lib/supabase/files";
 import { getUser } from "@/lib/supabase/server";
 import { isSessionCookie } from "@/lib/supabase/session";
+import { parseRole } from "@/lib/usual-role";
 import type { FieldErrors } from "@/lib/validation";
 
 const EXPIRED = "Your session has expired. Sign in again.";
@@ -22,6 +23,19 @@ export async function saveProfile(_previous: ProfileState, form: FormData): Prom
   const { name, affiliation, field, bio, website, orcid } = parsed.value;
   const { error } = await supabase.rpc("update_profile", { p_name: name, p_affiliation: affiliation, p_field: field, p_bio: bio, p_website: website, p_orcid: orcid });
   if (error) return { error: friendlyDbError(error, "We couldn't save your profile. Please try again.") };
+  revalidatePath("/", "layout");
+  return { saved: true };
+}
+
+export type RoleState = { error?: string; saved?: boolean };
+
+export async function saveRole(_previous: RoleState, form: FormData): Promise<RoleState> {
+  const role = parseRole(form.get("role"));
+  if (!role) return { error: "Choose student or professor." };
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { error } = await supabase.auth.updateUser({ data: { usual_role: role } });
+  if (error) return { error: "We couldn't save that. Please try again." };
   revalidatePath("/", "layout");
   return { saved: true };
 }

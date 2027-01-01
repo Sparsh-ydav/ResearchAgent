@@ -152,6 +152,17 @@ export async function removeProject(projectId: string, title: string, _prev: Out
   redirect("/projects/deleted?removed=1");
 }
 
+/** Destroys someone's own practice project. There is nothing in it to keep a record for. */
+export async function endPractice(projectId: string): Promise<Outcome> {
+  const { supabase, user } = await getUser();
+  if (!user) return { error: EXPIRED };
+  const { data: files, error } = await supabase.rpc("end_practice", { p_project_id: projectId });
+  if (error) return { error: friendlyDbError(error, "We couldn't delete the practice project. Please try again.") };
+  await deleteFiles(files ?? []);
+  revalidatePath("/projects", "layout");
+  redirect("/projects?practice=ended");
+}
+
 /** Takes a student off a project: themselves, or by its professor. */
 export async function removeMember(projectId: string, userId: string, leaving: boolean): Promise<Outcome> {
   const { supabase, user } = await getUser();

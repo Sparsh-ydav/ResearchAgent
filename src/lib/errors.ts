@@ -12,6 +12,7 @@ const KNOWN = [
   "not authenticated",
   "not a member of this project",
   "project not found",
+  "practice project not found",
   "section not found",
   "a section title must be 1 to 120 characters",
   "a project can have at most 50 sections",

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { getUser, rows } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 import { ProjectUnread, UnreadProjects } from "@/components/unread";
-import { DeleteProject, LeaveProject } from "@/components/confirm-project";
+import { DeleteProject, EndPractice, LeaveProject } from "@/components/confirm-project";
 import { PersonLink } from "@/components/person-link";
 import { countUnread, everyRow } from "@/lib/comments";
 import { applyView, nextStep, readView, timeLeft } from "@/lib/projects";
+import { usualRole, type UsualRole } from "@/lib/usual-role";
 import { memberName, progressSummary, waitingSummary } from "@/lib/sections";
 import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
@@ -31,7 +32,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
 
   // RLS limits every one of these to the reader's projects, so nothing has to be asked per project.
   const [projectRows, members, sections, { data: unread }, { data: waiting }, { data: deleted }] = await Promise.all([
-    everyRow((from, to) => supabase.from("projects").select("id, title, deadline, created_at, updated_at").order("id").range(from, to)),
+    everyRow((from, to) => supabase.from("projects").select("id, title, deadline, created_at, updated_at, practice").order("id").range(from, to)),
     everyRow((from, to) =>
       supabase.from("project_members").select("project_id, user_id, role, joined_at, users(display_name, email)").order("project_id").order("joined_at").order("user_id").range(from, to),
     ),
@@ -90,14 +91,21 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         </Notice>
       )}
 
+      {params.practice === "ended" && (
+        <Notice>
+          <p>Your practice project is gone.</p>
+        </Notice>
+      )}
+
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
         <h1 className="giant sheet-title">Your projects</h1>
-        <Link href="/projects/new" className="btn-primary min-h-14 px-7 text-xl">
+        {/* Creating a project makes someone its professor, so it isn't what a student came for. */}
+        <Link href="/projects/new" className={`${usualRole(user) === "student" ? "btn-outline" : "btn-primary"} min-h-14 px-7 text-xl`}>
           New project
         </Link>
       </div>
 
-      {projects.length === 0 && <FirstTime guest={!!user.is_anonymous} />}
+      {projects.length === 0 && <FirstTime guest={!!user.is_anonymous} role={usualRole(user)} />}
 
       {long && (
         <FilterForm
@@ -188,6 +196,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                       </Link>
                       {p.role === "professor" ? (
                         <DeleteProject projectId={p.id} title={p.title} student={p.others.length > 0} label={`Delete ${p.title}`} />
+                      ) : p.practice ? (
+                        <EndPractice projectId={p.id} title={p.title} label={`Delete ${p.title}`} />
                       ) : (
                         <LeaveProject projectId={p.id} title={p.title} userId={user.id} label={`Leave ${p.title}`} />
                       )}
@@ -211,32 +221,39 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   );
 }
 
-function FirstTime({ guest }: { guest: boolean }) {
+function FirstTime({ guest, role }: { guest: boolean; role: UsualRole | null }) {
+  const supervising = (
+    <section key="professor" aria-labelledby="supervising-heading">
+      <h2 id="supervising-heading" className="part-title">
+        {role === "professor" ? "How it works" : "If you supervise"}
+      </h2>
+      <ol>
+        <li>Create a project. It starts with the usual sections of a paper.</li>
+        <li>Invite your student by email.</li>
+        <li>Read along as they write, comment on their words, and approve each section.</li>
+      </ol>
+    </section>
+  );
+  const writing = (
+    <section key="student" aria-labelledby="writing-heading">
+      <h2 id="writing-heading" className="part-title">
+        {role === "student" ? "How it works" : "If you are the student"}
+      </h2>
+      <ol>
+        <li>Ask your professor to create the project and invite you.</li>
+        <li>{guest ? "Sign in with the email address they invited, then open the link they send you." : "Open the link they send you. It works only for the email address they invited."}</li>
+        <li>The project appears here, ready to write in.</li>
+      </ol>
+      <p className="mt-4">No invite yet? Try everything in a project of your own.</p>
+      <Link href="/practice" className={`${role === "student" ? "btn-primary" : "btn-outline"} mt-4`}>
+        Open a practice project
+      </Link>
+    </section>
+  );
   return (
     <div className="first-time">
-      <p className="font-display text-3xl leading-tight">Nothing here to defend yet.</p>
-      <div className="first-time-ways">
-        <section aria-labelledby="supervising-heading">
-          <h2 id="supervising-heading" className="part-title">
-            You supervise
-          </h2>
-          <ol>
-            <li>Create a project. It starts with the usual sections of a paper.</li>
-            <li>Invite your student by email.</li>
-            <li>Read along as they write, comment on their words, and approve each section.</li>
-          </ol>
-        </section>
-        <section aria-labelledby="writing-heading">
-          <h2 id="writing-heading" className="part-title">
-            You are the student
-          </h2>
-          <ol>
-            <li>Ask your professor to create the project and invite you.</li>
-            <li>{guest ? "Sign in with the email address they invited, then open the link they send you." : "Open the link they send you. It works only for the email address they invited."}</li>
-            <li>The project appears here, ready to write in.</li>
-          </ol>
-        </section>
-      </div>
+      <p className="font-display text-3xl leading-tight">{role === "student" ? "Waiting for your professor’s invite." : "Nothing here to defend yet."}</p>
+      <div className="first-time-ways">{role === "student" ? [writing, supervising] : [supervising, writing]}</div>
     </div>
   );
 }

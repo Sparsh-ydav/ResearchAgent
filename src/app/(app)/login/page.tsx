@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
+import Link from "@/components/link";
 import { LoginForm } from "./login-form";
 import { Sheet } from "@/components/sheet";
 import { getUser } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { cameFrom, safeNextPath } from "@/lib/redirect";
 import { signInRequired } from "@/lib/auth-mode";
+import { usualRole } from "@/lib/usual-role";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -87,17 +88,22 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           switches to that account, and the guest projects stay behind.
         </p>
       )}
-      <LoginForm next={next} canRemember />
+      <LoginForm next={next} canRemember askRole={toInvite ? "student" : (usualRole(user) ?? "unknown")} />
       {!signInRequired() && !user && !toInvite && (
         <div className="mt-8 border-t-2 border-ink pt-6">
           <p className="mb-4 max-w-[48ch]">
-            Just looking? A guest account lives in this browser only, and can create projects but not accept invites.
+            Just looking? A guest account lives in this browser only. Write in a practice paper as a student, or look around as a professor.
           </p>
-          {/* A full page load, so the shared header picks up the new guest account. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/projects" className="btn-outline">
-            Use as guest
-          </a>
+          <div className="flex flex-wrap gap-3">
+            {/* Full page loads, so the shared header picks up the new guest account. */}
+            <a href="/practice" className="btn-outline">
+              Try as a student
+            </a>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/projects" className="btn-outline">
+              Use as guest
+            </a>
+          </div>
         </div>
       )}
       <p className="mt-8 text-base">

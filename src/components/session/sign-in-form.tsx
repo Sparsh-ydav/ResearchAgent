@@ -1,25 +1,28 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { RoleChoice } from "@/components/role-choice";
+import { parseRole, type UsualRole } from "@/lib/usual-role";
 
 export type SendResult = { sentTo?: string; error?: string; /** The address is the problem. */ field?: boolean; /** Seconds until another email can be asked for. */ wait?: number };
 
 /** Supabase sends one address at most one email a minute. */
 const PAUSE = 60;
-const REMEMBERED = "researchmate:address";
+const ADDRESS = "researchmate:address";
+const ROLE = "researchmate:role";
 
-const remembered = () => {
+const remembered = (what: string) => {
   try {
-    return localStorage.getItem(REMEMBERED) ?? "";
+    return localStorage.getItem(what) ?? "";
   } catch {
     return "";
   }
 };
 
-function remember(email: string | null) {
+function remember(what: string, value: string | null) {
   try {
-    if (email) localStorage.setItem(REMEMBERED, email);
-    else localStorage.removeItem(REMEMBERED);
+    if (value) localStorage.setItem(what, value);
+    else localStorage.removeItem(what);
   } catch {}
 }
 
@@ -30,6 +33,8 @@ type Props = {
   address?: string;
   /** Offers to remember the address in this browser. */
   canRemember?: boolean;
+  /** Asks whether they are a student or a professor, starting from this answer. */
+  askRole?: UsualRole | "unknown";
   button?: string;
   /** The dialog has its own heading. */
   inDialog?: boolean;
@@ -39,22 +44,26 @@ type Props = {
 };
 
 /** Asks for a sign-in email, then explains what to do with it. Used on the sign-in page and over an open page. */
-export function SignInForm({ next, address, canRemember, button = "Email me a sign-in link", inDialog, onSent, children }: Props) {
+export function SignInForm({ next, address, canRemember, askRole, button = "Email me a sign-in link", inDialog, onSent, children }: Props) {
   const id = useId();
   const [email, setEmail] = useState(address ?? "");
+  const [role, setRole] = useState(parseRole(askRole));
+  const [noRole, setNoRole] = useState(false);
   const [keep, setKeep] = useState(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<SendResult | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   const [wait, setWait] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    const before = canRemember && remembered();
+    const before = canRemember && remembered(ADDRESS);
     if (!before) return;
     setEmail((now) => now || before);
+    setRole((now) => now ?? parseRole(remembered(ROLE)));
     setKeep(true);
   }, [canRemember]);
 
@@ -70,14 +79,20 @@ export function SignInForm({ next, address, canRemember, button = "Email me a si
 
   async function send() {
     if (sending || (sentTo && wait)) return;
+    if (askRole && !role) {
+      setNoRole(true);
+      form.current?.querySelector<HTMLInputElement>("[name=role]")?.focus();
+      return;
+    }
     setSending(true);
     setProblem(null);
-    const form = new FormData();
-    form.set("email", email);
-    form.set("next", next);
+    const answers = new FormData();
+    answers.set("email", email);
+    answers.set("next", next);
+    if (askRole && role) answers.set("role", role);
     let result: SendResult;
     try {
-      const response = await fetch("/auth/send", { method: "POST", body: form });
+      const response = await fetch("/auth/send", { method: "POST", body: answers });
       result = response.ok ? ((await response.json()) as SendResult) : { error: "We couldn't send the sign-in email. Please try again in a minute." };
     } catch {
       result = { error: "We couldn't reach the server. Check your connection and try again." };
@@ -89,7 +104,10 @@ export function SignInForm({ next, address, canRemember, button = "Email me a si
       if (result.field) field.current?.focus();
       return;
     }
-    if (canRemember) remember(keep ? result.sentTo : null);
+    if (canRemember) {
+      remember(ADDRESS, keep ? result.sentTo : null);
+      remember(ROLE, keep ? role : null);
+    }
     if (sentTo) setAgain((n) => n + 1);
     setSentTo(result.sentTo);
     setWait(PAUSE);
@@ -147,6 +165,7 @@ export function SignInForm({ next, address, canRemember, button = "Email me a si
 
   return (
     <form
+      ref={form}
       noValidate
       className="space-y-4"
       onSubmit={(event) => {
@@ -154,6 +173,17 @@ export function SignInForm({ next, address, canRemember, button = "Email me a si
         void send();
       }}
     >
+      {askRole && (
+        <RoleChoice
+          legend="I am a"
+          value={role}
+          problem={noRole ? "Choose student or professor." : undefined}
+          onChange={(chosen) => {
+            setRole(chosen);
+            setNoRole(false);
+          }}
+        />
+      )}
       <div>
         <label htmlFor={`${id}-email`} className="label">
           Email address
@@ -181,7 +211,9 @@ export function SignInForm({ next, address, canRemember, button = "Email me a si
             checked={keep}
             onChange={(event) => {
               setKeep(event.target.checked);
-              if (!event.target.checked) remember(null);
+              if (event.target.checked) return;
+              remember(ADDRESS, null);
+              remember(ROLE, null);
             }}
           />
           Remember this address in this browser

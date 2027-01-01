@@ -1,9 +1,11 @@
+import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import type { SendResult } from "@/components/session/sign-in-form";
 import { publicEnv } from "@/lib/env";
 import { confirmUrl, safeNextPath } from "@/lib/redirect";
 import { createClient } from "@/lib/supabase/server";
-import { findUser } from "@/lib/supabase/session";
+import { cookieOptions, findUser } from "@/lib/supabase/session";
+import { ROLE_COOKIE, parseRole } from "@/lib/usual-role";
 import { isValidEmail, normalizeEmail } from "@/lib/validation";
 
 const answer = (result: SendResult) => Response.json(result, { headers: { "Cache-Control": "no-store" } });
@@ -29,6 +31,10 @@ export async function POST(request: NextRequest) {
   const form = await request.formData();
   const email = normalizeEmail(form.get("email"));
   if (!isValidEmail(email)) return answer({ error: "Enter a full email address, like name@university.ac.uk.", field: true });
+
+  // Kept in this browser until the link is opened: before that, we don't know whose account it is for.
+  const role = parseRole(form.get("role"));
+  if (role) (await cookies()).set(ROLE_COOKIE, role, { ...cookieOptions, httpOnly: true, sameSite: "lax", path: "/", maxAge: 3600 });
 
   const site = publicEnv.siteUrl();
   const emailRedirectTo = confirmUrl(safeNextPath(String(form.get("next") ?? ""), site), site);

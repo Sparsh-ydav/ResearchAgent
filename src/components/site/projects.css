@@ -18,6 +18,7 @@
   .project-top .sheet-title[data-long="2"] { font-size: clamp(30px, calc(var(--u) * 3.4), 60px); }
   .project-top .sheet-figure { width: calc(var(--u) * 46); right: calc(var(--u) * -4); }
   .project-top-work { width: fit-content; max-width: min(100%, 640px); margin-top: 24px; padding-right: 24px; background: var(--color-ground); }
+  .practice-note { max-width: 60ch; margin-bottom: 20px; padding-left: 16px; border-left: 6px solid var(--color-ochre); }
   .project-facts { display: flex; flex-wrap: wrap; gap: 4px 36px; }
   .project-overdue { text-decoration: underline; text-decoration-color: var(--color-red); text-decoration-thickness: 4px; text-underline-offset: 4px; }
   .project-invite { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px 64px; }

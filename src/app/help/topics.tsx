@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Avatar } from "@/components/site/avatar";
 import { Contact, type Topic } from "@/components/site/public-page";
 import { CommentFigure, GoalFigure, KeyTable, OfflineFigure, ReferenceFigure, SaveStates, StatusPath, SuggestionFigure, VersionFigure } from "./figures";
@@ -314,6 +314,22 @@ const PEOPLE = ["help-page-person-1", "help-page-person-2", "help-page-person-3"
 
 const EVERYONE: Topic[] = [
   {
+    id: "practice",
+    title: "Try it as a student",
+    body: (
+      <>
+        <p>
+          “Try as a student” on the front page opens a practice project: a paper to write, with word goals and a source to cite. You don&apos;t need an email
+          address or an invite. Everyone has one practice project of their own, and nobody else can open it.
+        </p>
+        <p>
+          Its professor is made up, so nobody reads your text or approves it. Delete the project under Settings when you are done. That is for good, and you can
+          start a new one.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "guest-accounts",
     title: "Use a guest account",
     body: (
@@ -336,8 +352,12 @@ const EVERYONE: Topic[] = [
     body: (
       <>
         <p>
-          There are no passwords. Enter your email address, and open the link you get in the same browser. It works once, for one hour. If you
+          There are no passwords. Say whether you are a student or a professor, enter your email address, and open the link you get in the same browser. It works once, for one hour. If you
           asked more than once, use the newest.
+        </p>
+        <p>
+          “Student” or “professor” only decides what you see first, and you can change it on your account page. On each project, whoever creates it is the
+          professor, and whoever they invite is the student.
         </p>
         <p>You normally stay signed in there until you sign out. Signing out in one browser doesn&apos;t sign out your other devices.</p>
       </>

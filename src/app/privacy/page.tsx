@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Sheet } from "@/components/sheet";
 import { Contact, LastUpdated, PublicPage, Leaflet, type Topic } from "@/components/site/public-page";
 
@@ -72,6 +72,7 @@ const TOPICS: Topic[] = [
         <h3>About you</h3>
         <ul>
           <li>Your email address and the name you go by. A guest has no email address.</li>
+          <li>Whether you said you are mostly a student or a professor.</li>
           <li>Your profile, if you fill it in: where you work or study, your field, a few lines about you, a website and an ORCID iD.</li>
           <li>A daily total of how much you added, so that one account can&apos;t fill the site.</li>
         </ul>

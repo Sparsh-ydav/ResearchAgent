@@ -48,7 +48,7 @@ export function emptyData(extra: Partial<VivaData> = {}): VivaData {
   return {
     generated_at: "2026-11-02T12:00:00.123456+00:00",
     generated_by: PROF,
-    project: { id: PROJECT, title: "Soil microbes", description: "", deadline: null, citation_style: "apa", created_by: PROF, created_at: at(0), updated_at: at(0), deleted_at: null, deleted_by: null },
+    project: { id: PROJECT, title: "Soil microbes", description: "", deadline: null, citation_style: "apa", created_by: PROF, created_at: at(0), updated_at: at(0), deleted_at: null, deleted_by: null, practice: false },
     people: [{ id: PROF, name: "Ada Okafor", email: "ada@example.org", role: "professor", joined_at: at(0) }],
     chain: { problems: [], entries: timeline.length, latest_hash: timeline.at(-1)!.hash },
     sources: [],

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { CloseAccount } from "./close-account";
 import { ProfileForm } from "./profile-form";
+import { RoleForm } from "./role-form";
 import { Avatar } from "@/components/site/avatar";
 import { getUser, rows } from "@/lib/supabase/server";
+import { usualRole } from "@/lib/usual-role";
 
 export const metadata: Metadata = { title: "Your account" };
 
@@ -68,6 +70,13 @@ export default async function AccountPage() {
               orcid: person?.orcid ?? "",
             }}
           />
+        </section>
+
+        <section aria-labelledby="role-heading" className="part">
+          <h2 id="role-heading" className="part-title">
+            Student or professor
+          </h2>
+          <RoleForm role={usualRole(user)} />
         </section>
 
         {email && (

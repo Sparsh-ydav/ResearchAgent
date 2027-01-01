@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { DeleteProject, LeaveProject, RemoveMember } from "@/components/confirm-project";
+import { DeleteProject, EndPractice, LeaveProject, RemoveMember } from "@/components/confirm-project";
 import { PersonLink } from "@/components/person-link";
 import { formatDate } from "@/lib/format";
+import { memberContact } from "@/lib/practice";
 import { memberName } from "@/lib/sections";
 import { rows } from "@/lib/supabase/server";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
@@ -36,7 +37,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     <>
       <LiveRefresh projectId={project.id} on={[]} />
       <ProjectHead open={open} current="settings" title="Settings">
-        {!isProfessor && <p className="mt-2 max-w-[48ch]">Only {professor?.name ?? "your professor"} can change the details and who is on the project.</p>}
+        {!isProfessor && <p className="mt-2 max-w-[48ch]">{project.practice ? "In a real project, only the professor can change these." : `Only ${professor?.name ?? "your professor"} can change the details and who is on the project.`}</p>}
       </ProjectHead>
 
       <div className="grow bg-stock px-(--edge) pb-20 pt-12">
@@ -80,7 +81,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     <span className="min-w-0">
                       <PersonLink id={m.id} name={m.name} className="font-bold" />
                       <span className="block text-base [overflow-wrap:anywhere]">
-                        <span className="capitalize">{m.role}</span>, {m.email ?? "guest, no email"}, since {formatDate(m.joined_at)}
+                        <span className="capitalize">{m.role}</span>, {memberContact(m)}, since {formatDate(m.joined_at)}
                       </span>
                     </span>
                     {isProfessor && m.role === "student" && <RemoveMember projectId={project.id} userId={m.id} name={m.name} />}
@@ -102,12 +103,17 @@ export default async function SettingsPage({ params, searchParams }: Props) {
 
           <section aria-labelledby="end-heading" className="part settings-end">
             <h2 id="end-heading" className="part-title">
-              {isProfessor ? "Delete this project" : "Leave this project"}
+              {isProfessor ? "Delete this project" : project.practice ? "Delete this practice project" : "Leave this project"}
             </h2>
             {isProfessor ? (
               <>
                 <p className="mb-5 max-w-[60ch]">It disappears for everyone on it, but nothing is destroyed: you can restore it at any time from your deleted projects.</p>
                 <DeleteProject projectId={project.id} title={project.title} student={members.length > 1} className="btn-outline" />
+              </>
+            ) : project.practice ? (
+              <>
+                <p className="mb-5 max-w-[60ch]">It is yours alone, so it goes for good, with everything you wrote in it.</p>
+                <EndPractice projectId={project.id} title={project.title} className="btn-outline" />
               </>
             ) : (
               <>

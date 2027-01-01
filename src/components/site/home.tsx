@@ -208,13 +208,18 @@ function Seal({ hash, className }: { hash: string; className?: string }) {
 }
 
 /** The two ways in. A visitor who opens the guest link gets a temporary account on the way. */
-function WaysIn({ start, guest, className = "" }: { start: string; guest: string | null; className?: string }) {
+function WaysIn({ start, practice, guest, className = "" }: { start: string; practice: string | null; guest: string | null; className?: string }) {
   const size = "min-h-14 grow px-4 sm:grow-0 sm:px-7 sm:text-xl";
   return (
     <div className={`flex flex-wrap gap-3 ${className}`}>
       <a href={start} className={`btn-primary ${size}`}>
         Start a project
       </a>
+      {practice && (
+        <a href={practice} className={`btn-outline ${size}`}>
+          Try as a student
+        </a>
+      )}
       {guest && (
         <a href={guest} className={`btn-outline ${size}`}>
           Use as guest
@@ -287,7 +292,7 @@ export default function HomePage({
             <p className="mt-2 font-display text-[clamp(28px,calc(var(--u)*2.5),44px)] leading-[1.04] tracking-[-0.02em]" aria-live="polite">
               {section.ask}
             </p>
-            <WaysIn start={startHref} guest={guestHref} className="mt-5" />
+            <WaysIn start={startHref} practice={allowGuests ? "/practice" : null} guest={guestHref} className="mt-5" />
             <p className="mt-5 text-base leading-normal">
               {section.caption} Each of the {WORDS.toLocaleString("en")} dots is one word of a paper.
             </p>
@@ -417,7 +422,7 @@ export default function HomePage({
           </h2>
           <div className="last-note">
             <p className="font-display text-3xl leading-tight">Name the project, set a deadline, send your student the link.</p>
-            <WaysIn start={startHref} guest={guestHref} className="mt-6" />
+            <WaysIn start={startHref} practice={allowGuests ? "/practice" : null} guest={guestHref} className="mt-6" />
             <p className="mt-6 text-base leading-normal">
               Write together, comment in the margin, decide on every AI edit, and leave with a viva package that proves it.
             </p>

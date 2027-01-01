@@ -48,6 +48,7 @@ export type Database = {
           updated_at: string;
           deleted_at: string | null;
           deleted_by: string | null;
+          practice: boolean;
         };
         Insert: never;
         Update: {
@@ -318,13 +319,15 @@ export type Database = {
       };
       /** Null unless the reader is that person or works with them. */
       profile_of: { Args: { p_user_id: string }; Returns: Json };
+      start_practice: { Args: Record<PropertyKey, never>; Returns: string };
       delete_project: { Args: { p_project_id: string }; Returns: undefined };
       restore_project: { Args: { p_project_id: string }; Returns: undefined };
       deleted_projects: {
         Args: Record<PropertyKey, never>;
         Returns: { project_id: string; title: string; role: MemberRole; deleted_at: string; deleted_by_name: string; removable: boolean }[];
       };
-      /** Both return the paths of files in the `sources` bucket that the server has to delete. */
+      /** These return the paths of files in the `sources` bucket that the server has to delete. */
+      end_practice: { Args: { p_project_id: string }; Returns: string[] };
       remove_project: { Args: { p_project_id: string }; Returns: string[] };
       close_my_account: { Args: Record<PropertyKey, never>; Returns: string[] };
       remove_member: { Args: { p_project_id: string; p_user_id: string }; Returns: undefined };

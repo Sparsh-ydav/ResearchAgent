@@ -1,5 +1,5 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { deleteProject, removeMember } from "@/app/(app)/projects/actions";
+import { deleteProject, endPractice, removeMember } from "@/app/(app)/projects/actions";
 
 type Common = { projectId: string; title: string; label?: string; className?: string };
 
@@ -39,6 +39,25 @@ export function LeaveProject({ projectId, title, userId, label, className }: Com
       <p className="font-bold [overflow-wrap:anywhere]">{title}</p>
       <p>You can no longer open the paper, its sources or its comments. To come back, you need a new invite from your professor.</p>
       <p>What you wrote stays in the paper, with your name beside it in the record.</p>
+    </ConfirmDialog>
+  );
+}
+
+/** A practice project belongs to its student alone, so it can go for good. */
+export function EndPractice({ projectId, title, label, className }: Common) {
+  return (
+    <ConfirmDialog
+      button={label ? "Delete" : "Delete this practice project"}
+      label={label}
+      className={className}
+      title="Delete this practice project?"
+      confirm="Delete for good"
+      pendingText="Deleting…"
+      cancel="Keep it"
+      action={endPractice.bind(null, projectId)}
+    >
+      <p className="font-bold [overflow-wrap:anywhere]">{title}</p>
+      <p>Everything you wrote in it is removed. This can&apos;t be undone, but you can start a new one at any time.</p>
     </ConfirmDialog>
   );
 }

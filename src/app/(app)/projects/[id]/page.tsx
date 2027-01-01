@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { getUser, rows } from "@/lib/supabase/server";
 import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { formatDate } from "@/lib/format";
@@ -13,6 +13,7 @@ import { FigureImage } from "@/components/site/cursor-figure";
 import { figureForId } from "@/components/site/figures";
 import { titleSize } from "@/components/sheet";
 import { countUnread } from "@/lib/comments";
+import { memberContact } from "@/lib/practice";
 import { nextStep, timeLeft } from "@/lib/projects";
 import { suggestionsWaiting } from "@/lib/sections";
 
@@ -55,6 +56,12 @@ export default async function ProjectPage({ params }: Params) {
           {project.title}
         </h1>
         <div className="project-top-work">
+          {project.practice && (
+            <p className="practice-note">
+              <strong>This is a practice project.</strong> Write, cite and comment as you would in a real one. The professor is made up, so nobody reads it or
+              answers. For a real project, your professor invites you by email.
+            </p>
+          )}
           {project.description && <p className="mb-5 max-w-[60ch] whitespace-pre-line [overflow-wrap:anywhere]">{project.description}</p>}
           <p className="project-facts">
             <span>
@@ -134,7 +141,7 @@ export default async function ProjectPage({ params }: Params) {
               <li key={m.id}>
                 <PersonLink id={m.id} name={m.name} className="font-bold" />
                 <span className="text-base">
-                  <span className="capitalize">{m.role}</span>, {m.email ?? "guest, no email"}
+                  <span className="capitalize">{m.role}</span>, {memberContact(m)}
                 </span>
               </li>
             ))}
