@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { clientLater } from "@/lib/supabase/later";
 import { hasEnded } from "@/lib/supabase/session";
 import type { UsualRole } from "@/lib/usual-role";
 
@@ -13,7 +13,7 @@ let opening: Promise<boolean> | null = null;
  */
 function openOnce(role: UsualRole | null) {
   return (opening ??= (async () => {
-    const { auth } = createClient();
+    const { auth } = await clientLater();
     const { data, error: unsure } = await auth.getSession();
     if (data.session) return true;
     if (unsure && !hasEnded(unsure)) return false;

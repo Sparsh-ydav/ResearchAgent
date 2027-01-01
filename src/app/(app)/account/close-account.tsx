@@ -15,7 +15,7 @@ export function CloseAccount() {
   useEffect(() => () => void (closing.current && window.scrollTo(0, 0)), []);
 
   return (
-    <form {...formProps} className="mt-6 max-w-[28rem] space-y-5">
+    <form {...formProps} className="mt-6 max-w-[28rem] space-y-7">
       <div>
         <label htmlFor="close-confirm" className="label">
           Type the word “close” to confirm

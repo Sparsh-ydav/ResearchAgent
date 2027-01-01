@@ -3,10 +3,10 @@ import { test } from "./helpers";
 
 test("a visitor can use the app as a guest from the front page and the sign-in page", async ({ page }) => {
   await page.goto("/login");
-  await expect(page.getByRole("link", { name: "Use as guest" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Use as a professor (guest)" })).toBeVisible();
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Use as guest" }).first().click();
+  await page.getByRole("link", { name: "Use as a professor (guest)" }).first().click();
   await expect(page).toHaveURL("/projects");
   await expect(page.getByRole("navigation", { name: "Account" })).toContainText("Guest");
   await expect(page.getByText("Nothing here to defend yet.")).toBeVisible();

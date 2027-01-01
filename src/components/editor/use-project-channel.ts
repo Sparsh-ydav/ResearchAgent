@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { clientLater } from "@/lib/supabase/later";
 import { parseViewers, type Viewer } from "@/lib/sections";
 import { openProjectChannel } from "@/lib/sync/channel";
 
@@ -19,7 +19,7 @@ export function useProjectChannel(projectId: string, handlers: Handlers, userId?
   useEffect(() => {
     let joined = false;
     const leave = openProjectChannel(
-      createClient(),
+      clientLater,
       projectId,
       {
         onEvent: (event, payload) => latest.current.onEvent(event, payload),

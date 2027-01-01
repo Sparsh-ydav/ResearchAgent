@@ -40,7 +40,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
         {!isProfessor && <p className="mt-2 max-w-[48ch]">{project.practice ? "In a real project, only the professor can change these." : `Only ${professor?.name ?? "your professor"} can change the details and who is on the project.`}</p>}
       </ProjectHead>
 
-      <div className="grow bg-stock px-(--edge) pb-20 pt-12">
+      <div className="grow bg-stock px-(--edge) pb-28 pt-16">
         {former?.data && (
           <Notice key={gone}>
             <p>{memberName(former.data)} is no longer on this project. What they wrote stays in it.</p>
@@ -70,7 +70,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             )}
           </section>
 
-          <div className="grid min-w-0 grid-cols-1 content-start gap-14">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-[72px]">
             <section aria-labelledby="members-heading" className="part">
               <h2 id="members-heading" className="part-title">
                 Members

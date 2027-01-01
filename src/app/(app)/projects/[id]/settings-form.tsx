@@ -14,7 +14,7 @@ type Props = {
 export function SettingsForm({ projectId, defaults }: Props) {
   const { state, pending, formProps, buttonProps } = useKeptForm<ProjectFormState>(updateProject.bind(null, projectId), {});
   return (
-    <form {...formProps} className="space-y-5" aria-labelledby="settings-heading">
+    <form {...formProps} className="space-y-7" aria-labelledby="settings-heading">
       <input type="hidden" name="deadline_was" value={defaults.deadline ?? ""} />
       <ProjectFields defaults={defaults} errors={state.errors} />
       <FormStatus error={state.error} success={state.saved ? "Settings saved." : undefined} />

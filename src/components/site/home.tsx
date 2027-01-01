@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "@/components/link";
 import { DotFigure } from "./dot-figure";
-import { FIGURE_COUNT, H, STUDIES, SWARMS, W, figure, network, overlap, type Dots } from "./figures";
+import { FIGURE_COUNT, H, STUDIES, SWARMS, W, figure, network, type Dots } from "./figures";
 import { followPointer, liveDots, type LiveDots } from "./live-dots";
 import { SiteFooter } from "./site-footer";
 
 /* ------------------------------------------------------------------ data */
 
 const WORDS = 5000;
+/** The page opens on the bibliography, whose words then fly into the first figure. */
+const OPENS_AS = FIGURE_COUNT - 1;
 
 type Label = [x: number, y: number, text: string];
 type Section = { name: string; figure: string; ask: string; caption: string; labels: Label[]; lines?: ReactNode };
@@ -150,7 +153,8 @@ function LiveFigure({ open }: { open: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const field = useRef<LiveDots | null>(null);
-  const shown = useRef(FIGURE_COUNT - 1); // opens as a bibliography, then flies into the first figure
+  const still = useRef<HTMLImageElement>(null);
+  const shown = useRef(OPENS_AS);
   const [flat, setFlat] = useState(false);
 
   useEffect(() => {
@@ -159,6 +163,8 @@ function LiveFigure({ open }: { open: number }) {
       setFlat(true);
       return;
     }
+    live.paint();
+    still.current!.style.opacity = "0";
     field.current = live;
     const unfollow = followPointer(canvas.current!.parentElement!, live);
     return () => {
@@ -178,7 +184,13 @@ function LiveFigure({ open }: { open: number }) {
     <>
       <canvas ref={canvas} className="pointer-events-none absolute inset-0 z-10 size-full" aria-hidden="true" />
       <div ref={frame} className="fig-box" aria-hidden="true">
-        {flat && <DotFigure dots={figure(open, 1600)} className="absolute inset-0 size-full" />}
+        {flat ? (
+          <DotFigure dots={figure(open, 1600)} className="absolute inset-0 size-full" />
+        ) : (
+          /* On a slow phone this is what there is to see until the scripts have arrived. */
+          // eslint-disable-next-line @next/next/no-img-element -- next/image does not process SVG
+          <img ref={still} src={`/figure/${OPENS_AS}-1-large.svg`} alt="" fetchPriority="low" className="absolute inset-0 size-full" />
+        )}
         <div key={open} className="fig-notes">
           {section.lines && (
             <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full stroke-ink">
@@ -207,30 +219,32 @@ function Seal({ hash, className }: { hash: string; className?: string }) {
   );
 }
 
-/** The two ways in. A visitor who opens the guest link gets a temporary account on the way. */
+/** The ways in. A visitor who opens one of the guest links gets a temporary account on the way. */
 function WaysIn({ start, practice, guest, className = "" }: { start: string; practice: string | null; guest: string | null; className?: string }) {
-  const size = "min-h-14 grow px-4 sm:grow-0 sm:px-7 sm:text-xl";
   return (
-    <div className={`flex flex-wrap gap-3 ${className}`}>
-      <a href={start} className={`btn-primary ${size}`}>
+    <div className={`ways-in ${className}`}>
+      <Link href={start} className="btn-primary">
         Start a project
-      </a>
+      </Link>
       {practice && (
-        <a href={practice} className={`btn-outline ${size}`}>
-          Try as a student
-        </a>
+        <Link href={practice} className="btn-outline">
+          Try as a student (guest)
+        </Link>
       )}
       {guest && (
-        <a href={guest} className={`btn-outline ${size}`}>
-          Use as guest
-        </a>
+        <Link href={guest} className="btn-outline">
+          Use as a professor (guest)
+        </Link>
       )}
     </div>
   );
 }
 
-const THUMBS = SECTIONS.map((_, kind) => figure(kind, 640));
-const SHARED = overlap(1500);
+/** A finished picture from /figure. Those further down are fetched as they come near. */
+function Picture({ file, className }: { file: string; className: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- next/image does not process SVG
+  return <img src={`/figure/${file}.svg`} alt="" width={W} height={H} loading="lazy" decoding="async" className={className} />;
+}
 
 /* ------------------------------------------------------------------ page */
 
@@ -257,17 +271,17 @@ export default function HomePage({
         <a href="#main" className="flex min-h-11 items-center font-display text-2xl font-bold tracking-[-0.02em]">
           ResearchMate
         </a>
-        <nav aria-label="Main" className="flex items-center gap-x-6">
+        <nav aria-label="Main" className="flex items-center gap-x-8">
           {/* On a phone these two are in the footer only. */}
-          <a href="/help" className="masthead-link max-sm:hidden">
+          <Link href="/help" className="masthead-link max-sm:hidden">
             Help
-          </a>
-          <a href="/about" className="masthead-link max-sm:hidden">
+          </Link>
+          <Link href="/about" className="masthead-link max-sm:hidden">
             About
-          </a>
-          <a href={projectsHref} className="btn-secondary">
+          </Link>
+          <Link href={projectsHref} className="btn-secondary">
             Your projects
-          </a>
+          </Link>
         </nav>
       </header>
 
@@ -292,20 +306,20 @@ export default function HomePage({
             <p className="mt-2 font-display text-[clamp(28px,calc(var(--u)*2.5),44px)] leading-[1.04] tracking-[-0.02em]" aria-live="polite">
               {section.ask}
             </p>
-            <WaysIn start={startHref} practice={allowGuests ? "/practice" : null} guest={guestHref} className="mt-5" />
-            <p className="mt-5 text-base leading-normal">
-              {section.caption} Each of the {WORDS.toLocaleString("en")} dots is one word of a paper.
-            </p>
+            <WaysIn start={startHref} practice={allowGuests ? "/practice" : null} guest={guestHref} className="mt-6" />
           </div>
         </section>
 
         <fieldset className="plates">
-          <legend className="mb-4 text-lg font-bold">Open a section and its words rearrange</legend>
-          <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-4 xl:grid-cols-8">
+          <legend className="text-lg font-bold">Open a section and its words rearrange</legend>
+          <p className="plates-caption">
+            {section.caption} Each of the {WORDS.toLocaleString("en")} dots is one word of a paper.
+          </p>
+          <div className="grid grid-cols-2 gap-x-7 gap-y-10 sm:grid-cols-4 xl:grid-cols-8">
             {SECTIONS.map((s, i) => (
               <label key={s.name} className="plate">
                 <input type="radio" name="section" value={s.name} checked={i === open} onChange={() => setOpen(i)} className="plate-radio" />
-                <DotFigure dots={THUMBS[i]} className="w-full" />
+                <Picture file={`${i}-1-plate`} className="h-auto w-full" />
                 <span className="plate-name">{s.name}</span>
                 <span className="block text-base">{s.figure}</span>
               </label>
@@ -315,7 +329,7 @@ export default function HomePage({
 
         {/* ---------------------------------------------------- table 1 */}
         <section className="pair" aria-labelledby="pair-heading">
-          <DotFigure dots={SHARED} className="pair-discs" />
+          <Picture file="pair" className="pair-discs" />
           <h2 id="pair-heading" className="giant pair-title">
             Two people, <span className="block">one paper</span>
           </h2>
@@ -422,14 +436,14 @@ export default function HomePage({
           </h2>
           <div className="last-note">
             <p className="font-display text-3xl leading-tight">Name the project, set a deadline, send your student the link.</p>
-            <WaysIn start={startHref} practice={allowGuests ? "/practice" : null} guest={guestHref} className="mt-6" />
-            <p className="mt-6 text-base leading-normal">
+            <WaysIn start={startHref} practice={allowGuests ? "/practice" : null} guest={guestHref} className="mt-8" />
+            <p className="mt-8 text-base leading-normal">
               Write together, comment in the margin, decide on every AI edit, and leave with a viva package that proves it.
             </p>
             <p className="mt-6 text-base">
-              <a href="/privacy" className="underline underline-offset-4">
+              <Link href="/privacy" className="underline underline-offset-4">
                 What we store about you
-              </a>
+              </Link>
             </p>
           </div>
         </section>

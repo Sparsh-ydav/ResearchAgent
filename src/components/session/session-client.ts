@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/client";
+import { clientLater } from "@/lib/supabase/later";
 import { findUser, hasEnded } from "@/lib/supabase/session";
 import type { Answer } from "./standing";
 
@@ -13,7 +13,7 @@ export const sessionCookies = () => [...document.cookie.matchAll(AUTH_COOKIE)].m
  */
 export async function whoIsHere(thorough: boolean): Promise<Answer> {
   try {
-    const { auth } = createClient();
+    const { auth } = await clientLater();
     const { data, error } = await auth.getSession();
     if (!data.session) return { found: !error || hasEnded(error) ? "no one" : "no answer" };
     if (!thorough) return { found: "someone", userId: data.session.user.id, email: data.session.user.email || null };
@@ -27,6 +27,18 @@ export async function whoIsHere(thorough: boolean): Promise<Answer> {
 
 /** Calls back whenever the session may have changed, in this tab or another. */
 export function onSessionChange(callback: (event: string) => void): () => void {
-  const { data } = createClient().auth.onAuthStateChange((event) => callback(event));
-  return () => data.subscription.unsubscribe();
+  let stop: (() => void) | null = null;
+  let stopped = false;
+  clientLater().then(
+    ({ auth }) => {
+      if (stopped) return;
+      const { data } = auth.onAuthStateChange((event) => callback(event));
+      stop = () => data.subscription.unsubscribe();
+    },
+    () => {}, // offline; the session is still looked at when the window gets the focus
+  );
+  return () => {
+    stopped = true;
+    stop?.();
+  };
 }

@@ -93,7 +93,7 @@ function Details({ projectId, source, onDone }: { projectId: string; source: Sou
     </div>
   );
   return (
-    <form {...formProps} aria-label={`Correct ${source.title}`} className="mt-3 max-w-xl space-y-4 border-l-[3px] border-ink pl-5">
+    <form {...formProps} aria-label={`Correct ${source.title}`} className="mt-3 max-w-xl space-y-6 border-l-[3px] border-ink pl-5">
       <input type="hidden" name="kind" value={source.kind} />
       {field("title", "Title", source.title, { maxLength: 500 })}
       {field("authors", "Authors", source.authors, { maxLength: 1000 })}

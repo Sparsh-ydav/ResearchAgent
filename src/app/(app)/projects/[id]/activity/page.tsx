@@ -75,7 +75,7 @@ export default async function ActivityPage({ params, searchParams }: Props) {
         <p className="mt-2 max-w-[48ch]">Everything that was done in this project, and by whom. An entry can never be changed.</p>
       </ProjectHead>
 
-      <div className="grow bg-stock px-(--edge) pb-20 pt-12">
+      <div className="grow bg-stock px-(--edge) pb-28 pt-16">
         <div className="activity-filters">
           <nav aria-label="Kind of activity" className="filter-choice">
             <Link href={address({ kind: undefined })} scroll={false} className="filter-tab inline-flex items-center" aria-current={!kind ? "page" : undefined}>

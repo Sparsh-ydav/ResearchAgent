@@ -5,6 +5,7 @@ import { wakeOnHover } from "./cursor-stage";
 import { PRINT, asPrinted } from "./dot-figure";
 import { H, W, figure } from "./figures";
 import { followPointer, liveDots } from "./live-dots";
+import { lookForWeakDevice } from "./weak-device";
 
 /** Room around the figure for dots that drift or are pushed past its edge. */
 const MARGIN = 90;
@@ -32,7 +33,14 @@ export function FigureImage({ kind, seed = 1, size, className = "" }: { kind: nu
     const element = box.current!;
     const picture = element.firstElementChild as HTMLElement;
     const dots = () => asPrinted(figure(kind, PRINT[size], seed));
-    if (size === "small") return wakeOnHover(element, element.closest("li") ?? element, dots);
+    if (size === "small") {
+      const unlook = whenIdle(lookForWeakDevice);
+      const sleep = wakeOnHover(element, element.closest("li") ?? element, dots);
+      return () => {
+        unlook();
+        sleep();
+      };
+    }
 
     // The picture is there already, so the page's buttons and text get the browser's attention first.
     let stop = () => {};

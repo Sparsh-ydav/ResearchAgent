@@ -90,18 +90,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       )}
       <LoginForm next={next} canRemember askRole={toInvite ? "student" : (usualRole(user) ?? "unknown")} />
       {!signInRequired() && !user && !toInvite && (
-        <div className="mt-8 border-t-2 border-ink pt-6">
-          <p className="mb-4 max-w-[48ch]">
+        <div className="mt-10 border-t-2 border-ink pt-8">
+          <p className="mb-5 max-w-[48ch]">
             Just looking? A guest account lives in this browser only. Write in a practice paper as a student, or look around as a professor.
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="ways-in">
             {/* Full page loads, so the shared header picks up the new guest account. */}
             <a href="/practice" className="btn-outline">
-              Try as a student
+              Try as a student (guest)
             </a>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/projects" className="btn-outline">
-              Use as guest
+              Use as a professor (guest)
             </a>
           </div>
         </div>

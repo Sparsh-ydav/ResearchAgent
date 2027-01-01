@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { clientLater } from "@/lib/supabase/later";
 import { openProjectChannel } from "@/lib/sync/channel";
 
 /**
@@ -22,7 +22,7 @@ export function LiveRefresh({ projectId, on }: { projectId: string; on: string[]
       clearTimeout(timer);
       timer = setTimeout(() => router.refresh(), 150); // one change can announce several things
     };
-    const leave = openProjectChannel(createClient(), projectId, {
+    const leave = openProjectChannel(clientLater, projectId, {
       onEvent: (event) => {
         if (events.current.includes(event) || event === "project" || event === "members") refresh();
       },

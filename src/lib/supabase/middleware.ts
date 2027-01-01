@@ -109,6 +109,6 @@ export async function updateSession(request: NextRequest) {
   url.search = "";
   url.searchParams.set("next", path + request.nextUrl.search);
   if (had.length) url.searchParams.set("error", "session");
-  // A session that has ended can't come back; without this, "Use as guest" would lead here again.
+  // A session that has ended can't come back; without this, "Use as a professor (guest)" would lead here again.
   return forget(NextResponse.redirect(url));
 }

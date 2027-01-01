@@ -30,7 +30,7 @@ export default async function VivaPage({ params }: { params: Promise<{ id: strin
         <p className="mt-2 max-w-[52ch]">The whole history of this paper in one PDF, and in a ZIP that also has the records as data. It is made only from what the project has stored.</p>
       </ProjectHead>
 
-      <div className="grow bg-stock px-(--edge) pb-20 pt-12">
+      <div className="grow bg-stock px-(--edge) pb-28 pt-16">
         <div className="grid grid-cols-1 items-start gap-x-16 gap-y-14 lg:grid-cols-[1.35fr_1fr]">
           <section aria-labelledby="generate-heading" className="part min-w-0">
             <h2 id="generate-heading" className="part-title">
@@ -45,7 +45,7 @@ export default async function VivaPage({ params }: { params: Promise<{ id: strin
             </h2>
             <dl>
               {contents.map(([name, description]) => (
-                <div key={name} className="border-t-2 border-ink py-3 first:border-t-0 first:pt-0">
+                <div key={name} className="border-t-2 border-ink py-4 first:border-t-0 first:pt-0">
                   <dt className="font-bold">{name}</dt>
                   <dd className="max-w-[52ch]">{description}</dd>
                 </div>

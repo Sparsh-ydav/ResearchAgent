@@ -1,9 +1,10 @@
 import { H, PIGMENTS, W, type Dots } from "./figures";
+import { openContext } from "./weak-device";
 
 const VERTEX = `#version 300 es
 in vec2 from; in vec2 to; in vec2 size; in vec2 tint; in float seed;
 uniform vec4 box;      // figure box in css px: left, top, scale, dpr
-uniform vec2 res; uniform float t; uniform float time; uniform vec3 probe; uniform float reach;
+uniform vec2 res; uniform float t; uniform float time; uniform vec3 probe; uniform float reach; uniform float swell;
 uniform vec3 pigments[5];
 out vec3 col; out float px;
 void main(){
@@ -12,6 +13,8 @@ void main(){
   vec2 way=to-from, side=vec2(-way.y,way.x);
   vec2 p=mix(from,to,e)+side*sin(3.14159*e)*(fract(seed*3.77)-.35)*.55;
   p+=vec2(sin(time*.7+seed*41.),cos(time*.6+seed*67.))*1.25;
+  // A slow swell runs through the figure. Neighbours move together, so its shapes hold.
+  p+=vec2(sin(time*.55+p.y*.011),cos(time*.45+p.x*.009))*7.*swell;
   vec2 q=box.xy+p*box.z;
   // The pointer is a probe: dots make room for it.
   vec2 away=q-probe.xy; float dist=length(away)+.001;
@@ -31,8 +34,7 @@ export type FieldState = { t: number; time: number; probe: [number, number, numb
 /** GPU dots that travel between figures. Returns null when WebGL2 is unavailable. */
 export function createField(canvas: HTMLCanvasElement, frame: HTMLElement, first: Dots, reach: number) {
   const n = first.x.length;
-  // No depth or stencil buffer: nothing here uses them, and they take memory on every frame.
-  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+  const { gl, weak } = openContext(canvas);
   if (!gl) return null;
   const program = gl.createProgram();
   for (const [type, source] of [
@@ -77,7 +79,7 @@ export function createField(canvas: HTMLCanvasElement, frame: HTMLElement, first
     return out;
   };
   const loc = (name: string) => gl.getUniformLocation(program, name);
-  const at = { box: loc("box"), res: loc("res"), t: loc("t"), time: loc("time"), probe: loc("probe") };
+  const at = { box: loc("box"), res: loc("res"), t: loc("t"), time: loc("time"), probe: loc("probe"), swell: loc("swell") };
   gl.uniform3fv(
     loc("pigments"),
     PIGMENTS.flatMap((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)),
@@ -111,9 +113,10 @@ export function createField(canvas: HTMLCanvasElement, frame: HTMLElement, first
     gl.uniform2f(at.res, area.width, area.height);
     gl.uniform1f(at.t, t);
     gl.uniform1f(at.time, time);
+    gl.uniform1f(at.swell, Math.min(1, time / 3)); // grows from the still picture it replaces
     gl.uniform3f(at.probe, ...probe);
     gl.drawArrays(gl.POINTS, 0, n);
   };
   const free = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
-  return { go, paint, free };
+  return { go, paint, free, weak };
 }

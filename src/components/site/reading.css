@@ -1,13 +1,13 @@
 /* ResearchMate: the whole paper in one place, and how it prints. Same rules as site.css. */
 @layer components {
-  .reading-cover { padding-bottom: 48px; }
+  .reading-cover { padding-bottom: 68px; }
   .reading-people { display: flex; flex-wrap: wrap; gap: 16px 48px; }
   .reading-people dd { display: flex; flex-wrap: wrap; gap: 4px 20px; overflow-wrap: anywhere; }
   .reading-people a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; text-underline-offset: 4px; }
   .reading-people a:hover { text-decoration: underline; }
   .reading-downloads { margin-top: 24px; }
 
-  .reading-page { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 0 clamp(32px, 5vw, 88px); align-items: start; background: var(--color-stock); padding: 56px var(--edge) 96px; }
+  .reading-page { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 0 clamp(32px, 5vw, 88px); align-items: start; background: var(--color-stock); padding: 72px var(--edge) 120px; }
 
   /* ---- contents: one row of dots per section, as long as its text */
   .reading-contents { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; margin: -24px -8px 0; padding: 24px 8px; }
@@ -27,10 +27,10 @@
 
   /* ---- the paper, with each section's state in the margin */
   .reading-section { display: grid; grid-template-columns: minmax(0, 43rem) 190px; grid-template-areas: "title facts" "body facts"; grid-template-rows: auto 1fr; gap: 0 clamp(24px, 4vw, 72px); scroll-margin-top: 20px; }
-  .reading-section + .reading-section { margin-top: 72px; }
-  .reading-title { grid-area: title; font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; border-top: 3px solid; padding-top: 14px; margin-bottom: 22px; overflow-wrap: anywhere; }
+  .reading-section + .reading-section { margin-top: 96px; }
+  .reading-title { grid-area: title; font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; border-top: 3px solid; padding-top: 20px; margin-bottom: 28px; overflow-wrap: anywhere; }
   .reading-number { margin-right: 0.2em; }
-  .reading-facts { grid-area: facts; display: grid; align-content: start; justify-items: start; border-top: 1px solid; padding-top: 14px; font-size: 16px; line-height: 1.5; }
+  .reading-facts { grid-area: facts; display: grid; align-content: start; justify-items: start; border-top: 1px solid; padding-top: 20px; font-size: 16px; line-height: 1.5; }
   .reading-body { grid-area: body; max-width: 43rem; min-width: 0; }
   .reading .manuscript { max-width: none; hanging-punctuation: first; text-wrap: pretty; }
   .reading .manuscript :is(p, h3, h4, li) { unicode-bidi: plaintext; }
@@ -38,7 +38,7 @@
   .reading .manuscript > :is(h3, h4):first-child { margin-top: 0; }
   .reading .manuscript h3 { font-size: 28px; }
   .reading .manuscript h4 { font-size: 23px; }
-  .reading-none { font-family: var(--font-display); font-size: 21px; font-style: italic; }
+  .reading-none { font-family: var(--font-stix-italic, "STIX Two Text"), "Times New Roman", serif; font-size: 21px; font-style: italic; }
 
   .reading-references { font-family: var(--font-display); font-size: 20px; line-height: 1.5; overflow-wrap: anywhere; }
   .manuscript + .reading-references { margin-top: 1.4em; }
@@ -60,7 +60,7 @@
     .reading-contents:has(.reading-contents-more) li:nth-child(n + 9) { display: none; }
     .reading-contents-more { display: inline-flex; }
     .reading-title { font-size: 34px; }
-    .reading-section + .reading-section { margin-top: 56px; }
+    .reading-section + .reading-section { margin-top: 72px; }
     .reading .manuscript h3 { font-size: 25px; }
     .reading .manuscript h4 { font-size: 21px; }
     .reading-none, .reading-references { font-size: 19px; }

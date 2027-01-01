@@ -1,4 +1,4 @@
-import { H, PIGMENTS, W, figure, type Dots } from "./figures";
+import { H, PIGMENTS, W, figure, overlap, type Dots } from "./figures";
 
 /**
  * Dots rounded and ordered the way they are printed: by pigment and size, whole coordinates.
@@ -37,7 +37,7 @@ export function dotPaths(raw: Dots) {
   return paths;
 }
 
-/** Inline figure, for the static front page. */
+/** Inline figure, for a browser that can't draw the live one. */
 export function DotFigure({ dots, className }: { dots: Dots; className?: string }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={className} aria-hidden="true" focusable="false">
@@ -48,12 +48,17 @@ export function DotFigure({ dots, className }: { dots: Dots; className?: string 
   );
 }
 
-/** The two sizes the app prints: beside a title, and in a list. */
-export const PRINT = { large: 2200, small: 460 } as const;
+/** The sizes the site prints: beside a title, in a list, and as a choice on the front page. */
+export const PRINT = { large: 2200, small: 460, plate: 640 } as const;
 
 /** The same figure as a complete SVG file, served by /figure/[spec]. */
-export function figureFile(kind: number, seed: number, size: keyof typeof PRINT) {
-  const paths = dotPaths(figure(kind, PRINT[size], seed))
+export const figureFile = (kind: number, seed: number, size: keyof typeof PRINT) => svgFile(figure(kind, PRINT[size], seed));
+
+/** Two discs that share a part: the professor's words and the student's. */
+export const pairFile = () => svgFile(overlap(1500));
+
+function svgFile(dots: Dots) {
+  const paths = dotPaths(dots)
     .map((p) => `<path d="${p.d}" stroke="${p.stroke}" stroke-width="${p.strokeWidth}"/>`)
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" fill="none" stroke-linecap="round">${paths}</svg>`;

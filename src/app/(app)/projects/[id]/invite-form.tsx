@@ -13,7 +13,7 @@ export function InviteForm({ projectId }: { projectId: string }) {
   }, [state.link, form]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <form {...formProps} className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex-1">
           <label htmlFor="invite-email" className="label">

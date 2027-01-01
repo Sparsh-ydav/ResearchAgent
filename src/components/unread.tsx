@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { countUnread } from "@/lib/comments";
-import { createClient } from "@/lib/supabase/client";
+import { clientLater } from "@/lib/supabase/later";
 import { openProjectChannel } from "@/lib/sync/channel";
 
 /** "2 new", for a list or a heading where `of` says what is new. Nothing when there is nothing. */
@@ -28,14 +28,14 @@ export function UnreadProjects({ projectIds, initial, children }: { projectIds: 
   const router = useRouter();
   const refresh = useCallback(async () => {
     const mine = ++request.current;
-    const { data } = await createClient().rpc("unread_comments");
+    const { data } = await clientLater().then((supabase) => supabase.rpc("unread_comments"), () => ({ data: null }));
     if (data && mine === request.current) setCounts(countUnread(data, "project_id"));
   }, []);
 
   const ids = projectIds.slice(0, LIVE).join();
   useEffect(() => {
     const leave = ids.split(",").filter(Boolean).map((id) =>
-      openProjectChannel(createClient(), id, {
+      openProjectChannel(clientLater, id, {
         onEvent: (event) => {
           if (event === "comments") void refresh();
           else if (event === "project") router.refresh(); // deleted by someone else

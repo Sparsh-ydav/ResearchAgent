@@ -95,9 +95,9 @@ export default async function ProjectPage({ params }: Params) {
         </div>
       </div>
 
-      <div className="grow bg-stock px-(--edge) pb-20 pt-12">
+      <div className="grow bg-stock px-(--edge) pb-28 pt-16">
         {isProfessor && alone && (
-          <section aria-labelledby="invite-heading" className="part mb-14">
+          <section aria-labelledby="invite-heading" className="part mb-20">
             <h2 id="invite-heading" className="part-title">
               Invite your student
             </h2>
@@ -111,7 +111,7 @@ export default async function ProjectPage({ params }: Params) {
           </section>
         )}
 
-        <section aria-labelledby="paper-heading" className="part mb-14">
+        <section aria-labelledby="paper-heading" className="part mb-20">
           <h2 id="paper-heading" className="part-title mb-2!">
             Paper
           </h2>

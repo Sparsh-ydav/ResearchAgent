@@ -8,7 +8,7 @@ import { useKeptForm } from "@/components/use-kept-form";
 export function NewProjectForm() {
   const { state, pending, formProps, buttonProps } = useKeptForm<ProjectFormState>(createProject, {});
   return (
-    <form {...formProps} className="space-y-5">
+    <form {...formProps} className="space-y-7">
       <ProjectFields errors={state.errors} />
       <FormStatus error={state.error} />
       <button {...buttonProps}>{pending ? "Creating…" : "Create project"}</button>

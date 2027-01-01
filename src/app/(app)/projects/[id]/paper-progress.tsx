@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/link";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addSection, moveSection } from "./paper/actions";
 import { SectionTools } from "./section-tools";
@@ -15,7 +15,7 @@ import { countUnread } from "@/lib/comments";
 import type { SectionStatus } from "@/lib/database.types";
 import { formatDateTime } from "@/lib/format";
 import { MAX_TITLE, goalLabel, moveItem, progressSummary, suggestionsWaiting, viewerNames, waitingLabel, type Member } from "@/lib/sections";
-import { createClient } from "@/lib/supabase/client";
+import { clientLater } from "@/lib/supabase/later";
 
 export type SectionRow = {
   id: string;
@@ -29,6 +29,9 @@ export type SectionRow = {
 
 type Props = { projectId: string; initial: SectionRow[]; initialUnread: Record<string, number>; initialWaiting: Record<string, number>; members: Member[]; userId: string };
 
+const ask = <Name extends "unread_comments" | "waiting_for_me">(name: Name) =>
+  clientLater().then((supabase) => supabase.rpc(name), () => ({ data: null }));
+
 /** Every section of the paper with its progress, kept up to date, in an order anyone can change. */
 export function PaperProgress({ projectId, initial, initialUnread, initialWaiting, members, userId }: Props) {
   const router = useRouter();
@@ -37,7 +40,6 @@ export function PaperProgress({ projectId, initial, initialUnread, initialWaitin
   const [news, setNews] = useState("");
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
-  const supabase = useMemo(() => createClient(), []);
 
   // Moves show at once and are sent one by one; until the last is answered, the server's order is out of date.
   const moving = useRef(0);
@@ -45,26 +47,28 @@ export function PaperProgress({ projectId, initial, initialUnread, initialWaitin
   const request = useRef(0);
   const refresh = useCallback(async () => {
     const mine = ++request.current;
+    const supabase = await clientLater().catch(() => null);
+    if (!supabase) return;
     const { data } = await supabase
       .from("sections")
       .select("id, title, status, word_count, word_goal, last_edited_at, last_edited_by")
       .eq("project_id", projectId)
       .order("position");
     if (data && mine === request.current && !moving.current) setSections(data);
-  }, [supabase, projectId]);
+  }, [projectId]);
 
   const unreadRequest = useRef(0);
   const refreshUnread = useCallback(async () => {
     const mine = ++unreadRequest.current;
-    const { data } = await supabase.rpc("unread_comments");
+    const { data } = await ask("unread_comments");
     if (data && mine === unreadRequest.current) setUnread(countUnread(data, "section_id"));
-  }, [supabase]);
+  }, []);
 
   const [waiting, setWaiting] = useState(initialWaiting);
   const refreshWaiting = useCallback(async () => {
-    const { data } = await supabase.rpc("waiting_for_me");
+    const { data } = await ask("waiting_for_me");
     if (data) setWaiting(suggestionsWaiting(data));
-  }, [supabase]);
+  }, []);
 
   const { viewers } = useProjectChannel(projectId, {
     onEvent: (event) => {

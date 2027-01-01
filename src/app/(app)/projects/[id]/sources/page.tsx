@@ -79,7 +79,7 @@ export default async function SourcesPage({ params, searchParams }: Props) {
         )}
       </ProjectHead>
 
-      <div className="grow bg-stock px-(--edge) pb-20 pt-12">
+      <div className="grow bg-stock px-(--edge) pb-28 pt-16">
         <div className="sources-page">
           {/* First for the keyboard and on a phone; beside the list on a wide screen. */}
           <AddPanel startOpen={all.length === 0}>
@@ -116,7 +116,7 @@ export default async function SourcesPage({ params, searchParams }: Props) {
                   const href = safeHref(s.link);
                   const url = href && new URL(href);
                   return (
-                    <li key={s.id} className="border-t-2 border-ink py-5 first:border-t-0 first:pt-0 [overflow-wrap:anywhere]">
+                    <li key={s.id} className="border-t-2 border-ink py-7 first:border-t-0 first:pt-0 [overflow-wrap:anywhere]">
                       <h3 className="font-display text-2xl font-bold leading-tight tracking-[-0.02em]">{s.title}</h3>
                       {(s.authors || s.year) && <p className="mt-1">{[s.authors, s.year].filter(Boolean).join(", ")}</p>}
                       <p className="mt-1 flex flex-wrap gap-x-6">

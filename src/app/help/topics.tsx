@@ -319,7 +319,7 @@ const EVERYONE: Topic[] = [
     body: (
       <>
         <p>
-          “Try as a student” on the front page opens a practice project: a paper to write, with word goals and a source to cite. You don&apos;t need an email
+          “Try as a student (guest)” on the front page opens a practice project: a paper to write, with word goals and a source to cite. You don&apos;t need an email
           address or an invite. Everyone has one practice project of their own, and nobody else can open it.
         </p>
         <p>
@@ -335,7 +335,7 @@ const EVERYONE: Topic[] = [
     body: (
       <>
         <p>
-          “Use as guest” on the front page opens a temporary account without an email address. It lives in that one browser. If you clear the browser&apos;s
+          “Use as a professor (guest)” on the front page opens a temporary account without an email address. It lives in that one browser. If you clear the browser&apos;s
           data, nobody can open its projects again.
         </p>
         <p>

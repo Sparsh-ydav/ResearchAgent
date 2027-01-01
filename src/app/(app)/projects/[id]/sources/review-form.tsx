@@ -65,7 +65,7 @@ export function ReviewForm({ projectId, sourceId, title, status, note }: Props) 
         </button>
       )}
       {open && (
-        <form onSubmit={onSubmit} className="mt-3 max-w-xl space-y-4 border-l-[3px] border-ink pl-5" noValidate aria-label={`Review: ${title}`}>
+        <form onSubmit={onSubmit} className="mt-3 max-w-xl space-y-6 border-l-[3px] border-ink pl-5" noValidate aria-label={`Review: ${title}`}>
           <fieldset>
             <legend className="label">Your decision</legend>
             <div className="mt-1 flex flex-wrap gap-x-7">

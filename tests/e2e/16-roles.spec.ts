@@ -44,7 +44,7 @@ test("the answer gives no rights", async ({ browser }) => {
 
 test("a visitor tries writing as a student, and throws it away", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Try as a student" }).first().click();
+  await page.getByRole("link", { name: "Try as a student (guest)" }).first().click();
   await expect(page.getByText("You are the student")).toBeVisible();
   await expect(page.getByText("This is a practice project.")).toBeVisible();
   await expect(page.getByTestId("members")).toContainText("Sample professor");

@@ -2,8 +2,12 @@ import { createField } from "./dot-field";
 import type { Dots } from "./figures";
 
 const TRAVEL_MS = 1900;
-/** Left alone, a dot moves less than a pixel in this time, so drawing more often shows nothing new. */
-const DRIFT_MS = 30;
+/** Left alone, a dot moves a quarter of a pixel in this time, so drawing more often shows nothing new. */
+const DRIFT_MS = 48;
+/** On a device that can't keep up, the drift is drawn this seldom at most. It slows down, but never stops. */
+const SLOWEST_MS = 140;
+/** Frames between two looks at whether the device keeps up. */
+const LOOK = 24;
 
 /**
  * Brings a canvas of dots to life: they drift, make room for the pointer, and fly when asked to.
@@ -26,15 +30,27 @@ export function liveDots(
   let last = 0;
   let visible = true;
   let target = 0;
+  const shortest = field.weak ? SLOWEST_MS : DRIFT_MS;
+  let gap = shortest;
+  let late = 0;
+  let drawn = 0;
 
   const loop = (now: number) => {
     const moving = state.t < 1 || target > 0 || state.probe[2] > 0.01;
-    if (last && !moving && !calm.matches && visible && now - last < DRIFT_MS) {
+    if (last && !moving && !calm.matches && visible && now - last < gap) {
       raf = requestAnimationFrame(loop);
       return;
     }
-    const dt = Math.min(now - (last || now), 50);
+    const since = now - (last || now);
     last = now;
+    // Drawing that keeps coming late is taking time from scrolling and typing, so it makes room for them.
+    if (!moving && since > gap + 40) late++;
+    if (++drawn >= LOOK) {
+      if (late > LOOK / 3) gap = Math.min(SLOWEST_MS, gap * 1.6);
+      else if (!late) gap = Math.max(shortest, gap / 1.25);
+      drawn = late = 0;
+    }
+    const dt = Math.min(since, moving ? 50 : SLOWEST_MS + 40);
     state.t = calm.matches ? 1 : Math.min(1, state.t + dt / TRAVEL_MS);
     if (!calm.matches) state.time += dt / 1000;
     // The same easing at any refresh rate: 14% of the way each sixtieth of a second.

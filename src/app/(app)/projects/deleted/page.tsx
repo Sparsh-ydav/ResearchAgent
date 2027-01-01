@@ -27,7 +27,7 @@ export default async function DeletedProjectsPage({ searchParams }: { searchPara
       <p>{projects.length ? "These are hidden from everyone who worked on them. Their record is whole, and their professor can restore them." : "There are no deleted projects."}</p>
       <ul className="mt-6" aria-label="Deleted projects">
         {projects.map((p) => (
-          <li key={p.project_id} className="border-t-2 border-ink py-5">
+          <li key={p.project_id} className="border-t-2 border-ink py-7">
             <h2 className="font-display text-2xl font-bold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere]">{p.title}</h2>
             <p className="mt-1 text-base [overflow-wrap:anywhere]">
               Deleted on {formatDate(p.deleted_at)} by {p.deleted_by_name}

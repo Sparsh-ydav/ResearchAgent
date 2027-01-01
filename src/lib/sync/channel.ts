@@ -1,4 +1,4 @@
-import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import type { Viewer } from "@/lib/sections";
 
@@ -17,18 +17,19 @@ const EVENTS = ["steps", "sections", "sources", "comments", "suggestions", "vers
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Listens to a project's private topic, and announces `here` while open. Returns a function that leaves. */
-export function openProjectChannel(supabase: SupabaseClient<Database>, projectId: string, handlers: ChannelHandlers, here?: Viewer): () => void {
+export function openProjectChannel(client: () => Promise<SupabaseClient<Database>>, projectId: string, handlers: ChannelHandlers, here?: Viewer): () => void {
   const topic = `project:${projectId}`;
-  let channel: RealtimeChannel | null = null;
+  let leave = () => {};
   let closed = false;
 
   async function open(): Promise<void> {
     if (closed) return;
+    const supabase = await client();
     await supabase.realtime.setAuth();
     if (closed) return;
 
     const mine = supabase.channel(topic, { config: { private: true } });
-    channel = mine;
+    leave = () => void supabase.removeChannel(mine);
     for (const event of EVENTS) {
       mine.on("broadcast", { event }, ({ payload }) => handlers.onEvent(event, payload));
     }
@@ -49,6 +50,6 @@ export function openProjectChannel(supabase: SupabaseClient<Database>, projectId
   void open().catch(() => handlers.onDropped?.());
   return () => {
     closed = true;
-    if (channel) void supabase.removeChannel(channel);
+    leave();
   };
 }

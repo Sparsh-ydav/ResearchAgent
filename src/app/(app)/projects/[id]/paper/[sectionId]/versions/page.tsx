@@ -72,7 +72,7 @@ export default async function VersionsPage({ params, searchParams }: Props) {
     <>
       <LiveVersions projectId={id} sectionId={sectionId} />
       <ProjectNav projectId={id} isProfessor={role === "professor"} current="paper" sourcesWaiting={sourcesWaiting} />
-      <div className="px-(--edge) pb-8 pt-6">
+      <div className="px-(--edge) pb-12 pt-9">
         <Link href={here} className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4 [overflow-wrap:anywhere] hover:text-blue">
           {section.title}
         </Link>

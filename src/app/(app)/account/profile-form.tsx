@@ -60,7 +60,7 @@ export function ProfileForm({ id, saved }: { id: string; saved: Person }) {
     <div className="account-profile">
       <form
         {...formProps}
-        className="space-y-6"
+        className="space-y-8"
         onInput={(event) => {
           const form = new FormData(event.currentTarget);
           const text = (key: string) => String(form.get(key) ?? "").trim();

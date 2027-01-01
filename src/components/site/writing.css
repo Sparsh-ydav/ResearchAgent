@@ -2,7 +2,7 @@
 @layer components {
   /* The outline and the panel lie on the page colour, with the text on a white page between them. */
   .workspace { --head: 0px; --bar: 0px; --foot: 48px; --lift: 0px; flex-grow: 1; display: flex; flex-direction: column; }
-  .workspace-head { position: sticky; top: 0; z-index: 12; display: flex; align-items: center; gap: 4px 28px; min-height: 56px; padding: 5px var(--edge); background: var(--color-ground); }
+  .workspace-head { position: sticky; top: 0; z-index: 12; display: flex; align-items: center; gap: 4px 28px; min-height: 62px; padding: 8px var(--edge); background: var(--color-ground); }
   .workspace-back { flex: 1 1 0; min-width: 0; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .workspace-back:hover { color: var(--color-blue); }
   .workspace-back:focus-visible { outline-offset: -3px; }
@@ -13,7 +13,7 @@
   .workspace-bar { position: sticky; top: var(--head); z-index: 11; padding-inline: var(--edge); background: var(--color-stock); border-block: 2px solid var(--color-ink); }
   /* Damaged text has no tools. */
   .workspace-bar:not(:has(.workspace-bar-row, .lost-words)) { border-top: 0; }
-  .workspace-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 50px; }
+  .workspace-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 56px; }
   .workspace:has(.ProseMirror:focus-visible) .workspace-bar { border-bottom-color: var(--color-blue); }
   .workspace-tools { position: relative; flex: 1 1 0; min-width: min(100%, 300px); margin-left: -12px; }
   /* A reader has one or two tools, with a line of text beside them. */
@@ -47,15 +47,15 @@
   .workspace[data-panel="closed"] .workspace-panel { display: none; }
   .workspace[data-panel="closed"] .workspace-page { border-right: 0; }
   .workspace-outline, .workspace-panel { position: sticky; top: calc(var(--head) + var(--bar)); align-self: start; height: calc(100dvh - var(--head) - var(--bar) - var(--foot) - var(--lift)); overflow-y: auto; overscroll-behavior: contain; font-size: 16px; }
-  .workspace-outline { padding: 20px 14px 24px var(--edge); }
-  .workspace-panel { padding: 0 var(--edge) 32px 24px; }
+  .workspace-outline { padding: 28px 16px 32px var(--edge); }
+  .workspace-panel { padding: 0 var(--edge) 40px 28px; }
   .workspace-sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
   .workspace-panel .workspace-sheet-head, .workspace-close { display: none !important; }
 
   .outline-list { margin-left: -12px; }
   .outline-item { border-left: 5px solid transparent; }
   .outline-item[data-current] { border-left-color: var(--color-ink); background: var(--color-stock); }
-  .outline-link { display: grid; gap: 1px; padding: 8px 8px 9px 7px; }
+  .outline-link { display: grid; gap: 1px; padding: 11px 8px 12px 9px; }
   .outline-link:hover .outline-title { color: var(--color-blue); }
   .outline-link:focus-visible { outline-offset: -3px; }
   .outline-title { display: flex; gap: 8px; font-size: 17px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
@@ -71,33 +71,33 @@
   .outline-headings button:hover { color: var(--color-blue); text-decoration: underline; text-underline-offset: 3px; }
   .outline-headings button:focus-visible { outline-offset: -3px; }
   .outline-headings [data-level="3"] { padding-left: 23px; }
-  .outline-more { display: grid; justify-items: start; margin-top: 14px; padding-top: 8px; border-top: 2px solid; }
+  .outline-more { display: grid; justify-items: start; margin-top: 20px; padding-top: 12px; border-top: 2px solid; }
 
-  .workspace-page { min-width: 0; background: var(--color-stock); border-inline: 2px solid var(--color-ink); padding: 40px clamp(20px, 3vw, 64px) 56px; }
+  .workspace-page { min-width: 0; background: var(--color-stock); border-inline: 2px solid var(--color-ink); padding: 56px clamp(20px, 3.4vw, 72px) 72px; }
   /* 66ch of the manuscript's own type, so the title and what follows line up with it. */
   .workspace-measure { max-width: 66ch; margin-inline: auto; font-family: var(--font-display); font-size: 21px; }
-  .page-title { margin-bottom: 22px; font-size: 46px; font-weight: 700; line-height: 1.02; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+  .page-title { margin-bottom: 28px; font-size: 46px; font-weight: 700; line-height: 1.02; letter-spacing: -0.03em; overflow-wrap: anywhere; }
   .page-title[data-long="1"] { font-size: 36px; line-height: 1.08; letter-spacing: -0.025em; }
   .page-title[data-long="2"] { font-size: 29px; line-height: 1.15; letter-spacing: -0.015em; }
   .workspace-measure .guide { margin: -10px 0 20px; font-family: var(--font-sans); }
   .ProseMirror:not([aria-readonly]) > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before { content: "Start writing, or type / for headings and lists"; float: left; height: 0; color: color-mix(in srgb, var(--color-ink) 66%, transparent); pointer-events: none; }
 
-  .workspace-turn { margin-top: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 32px; border-top: 3px solid; font-family: var(--font-sans); font-size: 16px; }
-  .workspace-turn a { display: grid; gap: 2px; align-content: start; flex: 0 1 auto; max-width: 48%; padding-block: 12px; overflow-wrap: anywhere; }
+  .workspace-turn { margin-top: 36px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 32px; border-top: 3px solid; font-family: var(--font-sans); font-size: 16px; }
+  .workspace-turn a { display: grid; gap: 2px; align-content: start; flex: 0 1 auto; max-width: 48%; padding-block: 18px; overflow-wrap: anywhere; }
   .workspace-turn strong { font-family: var(--font-display); font-size: 23px; line-height: 1.15; letter-spacing: -0.015em; }
   .workspace-turn a:hover strong { color: var(--color-blue); }
   .workspace-next { margin-left: auto; text-align: right; }
 
-  .panel-tabs { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 0 6px; padding-top: 8px; background: var(--color-ground); border-bottom: 3px solid var(--color-ink); }
+  .panel-tabs { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 0 6px; padding-top: 12px; background: var(--color-ground); border-bottom: 3px solid var(--color-ink); }
   .panel-tab { min-height: 44px; margin-bottom: -3px; padding-top: 3px; border-bottom: 7px solid transparent; font-size: 16px; white-space: nowrap; cursor: pointer; }
   .panel-tab:hover { color: var(--color-blue); }
   .panel-tab[aria-selected="true"] { border-bottom-color: var(--color-ink); font-weight: 700; }
   .panel-tab:focus-visible { outline-offset: -3px; }
   .panel-count { font-weight: 700; font-variant-numeric: tabular-nums; }
-  .panel-body { padding-top: 16px; }
-  .workspace-facts { margin-top: 24px; padding-top: 12px; border-top: 2px solid; }
+  .panel-body { padding-top: 24px; }
+  .workspace-facts { margin-top: 32px; padding-top: 18px; border-top: 2px solid; }
   .workspace-facts dt { font-weight: 700; }
-  .workspace-facts dd { margin-bottom: 14px; overflow-wrap: anywhere; }
+  .workspace-facts dd { margin-bottom: 18px; overflow-wrap: anywhere; }
 
   .workspace-foot { position: sticky; bottom: 0; z-index: 11; display: flex; align-items: center; gap: 0 32px; min-height: var(--foot); padding-inline: var(--edge); background: var(--color-stock); border-top: 2px solid; font-size: 16px; }
   .workspace-foot p { white-space: nowrap; }
@@ -143,7 +143,7 @@
     .workspace-toolbar .tool { flex: none; }
     .workspace-tools { min-width: min(100%, 250px); }
     .workspace-tools form { padding-left: 12px; }
-    .workspace-page, .workspace[data-panel="closed"] .workspace-page { border-inline: 0; padding-block: 28px 40px; }
+    .workspace-page, .workspace[data-panel="closed"] .workspace-page { border-inline: 0; padding-block: 34px 52px; }
     .workspace-measure { font-size: 19px; }
     .page-title { font-size: 38px; }
     .page-title[data-long="1"] { font-size: 31px; }
