@@ -39,7 +39,7 @@ export function byDay<T extends { created_at: string }>(entries: T[]): { day: st
 }
 
 export const CHART_DAYS = 91;
-const TALLEST = 14;
+const TALLEST = 20;
 
 export type ChartDay = { day: string; total: number; dots: ActivityKind[] };
 

@@ -150,8 +150,10 @@ export default async function SourcesPage({ params, searchParams }: Props) {
                         )}
                       </p>
                       {s.review_note && <p className="mt-1 max-w-[60ch] whitespace-pre-line">{s.review_note}</p>}
-                      <CorrectSource projectId={project.id} source={s} />
-                      {isProfessor && !s.withdrawn_at && <ReviewForm projectId={project.id} sourceId={s.id} title={s.title} status={s.status} note={s.review_note} />}
+                      <div className="source-tools">
+                        {isProfessor && !s.withdrawn_at && <ReviewForm projectId={project.id} sourceId={s.id} title={s.title} status={s.status} note={s.review_note} />}
+                        <CorrectSource projectId={project.id} source={s} />
+                      </div>
                     </li>
                   );
                 })}

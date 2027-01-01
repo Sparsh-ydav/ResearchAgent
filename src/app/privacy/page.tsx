@@ -32,7 +32,7 @@ const PLACES: [place: string, what: string][] = [
   ["The company that hosts this site", "It sends you the pages, so it sees your IP address and which page you asked for, as any web host does."],
   ["The email service", "Your address and the message, when a sign-in link or an invite is sent."],
   ["Google’s Gemini", "Passages that a student asks a suggestion for, if suggestions are switched on."],
-  ["Your browser", "The cookie that keeps you signed in, and words that aren’t saved yet."],
+  ["Your browser", "The cookie that keeps you signed in, words that aren’t saved yet, and the small choices above."],
 ];
 
 const TOPICS: Topic[] = [

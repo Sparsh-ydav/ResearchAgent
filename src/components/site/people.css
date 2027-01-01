@@ -32,7 +32,7 @@
   /* ---- a profile */
   .profile-sheet { overflow: visible; min-height: calc(var(--u) * 38); padding-bottom: calc(var(--u) * 2.5); }
   .profile-name[data-long="0"] { font-size: max(44px, min(var(--u) * 15, var(--u) * 176 / var(--letters))); max-width: none; }
-  .profile-disc { position: absolute; z-index: -1; right: calc(var(--u) * 1.5); top: calc(var(--u) * 1.6); width: calc(var(--u) * 35); height: auto; }
+  .profile-disc { position: absolute; z-index: -1; right: var(--edge); top: calc(var(--u) * 1.6); width: calc(var(--u) * 35); height: auto; }
   .profile-you { width: fit-content; margin-bottom: 20px; padding-right: 12px; background: var(--color-ground); font-weight: 700; }
   .profile-sheet .sheet-work { min-height: 160px; }
   .profile-facts { display: grid; gap: 20px; }
@@ -51,23 +51,21 @@
   .year-title { font-size: clamp(44px, calc(var(--u) * 6), 104px); line-height: 0.9; }
   .year-head { display: grid; grid-template-columns: auto minmax(0, 52ch); justify-content: space-between; align-items: end; gap: 20px 48px; }
   .year-says { display: grid; gap: 8px; }
-  .year-plot { display: grid; grid-template-columns: 52px 27fr 26fr; margin-top: 32px; }
-  .year-weekdays { position: relative; margin-block: 30px 34px; font-size: 16px; }
-  .year-weekdays > span { position: absolute; left: 0; transform: translateY(-50%); }
-  .year-plot > .year-weekdays:nth-child(3) { display: none; }
-  .year-half { position: relative; }
+  .year-plot { display: grid; grid-template-columns: 27fr 26fr; margin-top: 32px; padding-left: 52px; }
+  .year-dots { position: relative; }
+  .year-dots > svg { display: block; width: 100%; overflow: visible; }
+  .year-dots > span { position: absolute; right: calc(100% + 12px); width: 40px; font-size: 16px; transform: translateY(-50%); }
+  .year-half + .year-half .year-dots > span { display: none; }
   .year-months { position: relative; height: 30px; font-size: 16px; font-weight: 700; }
   .year-months > span { position: absolute; }
-  .year-half > svg { display: block; width: 100%; overflow: visible; }
-  .year-half > .year-note { position: relative; }
   .year-quiet { stroke: var(--color-ink); stroke-width: 3.4; stroke-linecap: round; fill: none; }
   .year-pointer { stroke: var(--color-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
   .year-today { fill: var(--color-ground); stroke: var(--color-ink); stroke-width: 2.4; }
   .year-day > rect { fill: transparent; }
   .year-day > circle { fill: var(--color-blue); stroke: var(--color-ground); stroke-width: 1.4; }
   .year-day:hover > circle { fill: var(--color-ink); }
-  .year-half > .year-note { position: absolute; bottom: 0; height: 34px; padding-top: 10px; border: 0 solid; font-size: 16px; font-weight: 700; line-height: 24px; white-space: nowrap; }
-  .year-half { padding-bottom: 34px; }
+  .year-note { width: fit-content; padding-top: 10px; border: 0 solid; font-size: 16px; font-weight: 700; line-height: 24px; }
+  .year-months > .year-month-start { display: none; }
   .year-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 48px; margin-top: 28px; padding-top: 12px; border-top: 2px solid; }
   .year-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; font-size: 16px; }
   .year-legend > li { display: flex; align-items: center; gap: 6px; min-height: 44px; }
@@ -81,8 +79,9 @@
   .year-table tbody th { font-weight: 400; }
 
   .counts { padding: calc(var(--u) * 4) var(--edge); background: var(--color-stock); }
-  .counts > ul { display: grid; grid-template-columns: repeat(var(--kinds), minmax(0, 1fr)); gap: 32px clamp(20px, 3vw, 56px); align-items: end; }
-  .counts > ul > li > svg { display: block; height: auto; margin-bottom: 20px; }
+  .counts > ul { display: grid; grid-template-columns: repeat(var(--kinds), minmax(0, 1fr)); gap: 32px clamp(20px, 3vw, 56px); }
+  .counts > ul > li { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 20px; }
+  .counts > ul > li > svg { display: block; align-self: end; height: auto; }
   .counts > ul p { border-top: 3px solid; padding-top: 14px; }
   .counts strong { display: block; margin-bottom: 14px; font-size: clamp(52px, calc(var(--u) * 6), 104px); }
   .counts-key { margin-top: 32px; font-size: 16px; }
@@ -98,7 +97,7 @@
   .account-profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px clamp(40px, 7vw, 128px); align-items: start; }
   .account-preview { position: sticky; top: 24px; display: grid; gap: 12px; }
   .account-preview-page { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: start; gap: 24px; min-height: 420px; padding: 96px 28px 28px; background: var(--color-ground); }
-  .account-preview-page > svg { position: absolute; z-index: -1; right: -40px; top: -60px; }
+  .account-preview-page > svg { position: absolute; z-index: -1; right: -40px; top: -110px; }
   .account-preview-page > .giant { font-size: clamp(44px, calc(var(--u) * 5), 80px); line-height: 0.9; letter-spacing: -0.045em; overflow-wrap: anywhere; -webkit-text-stroke: 0.13em var(--color-ground); paint-order: stroke fill; }
   .account-preview .profile-facts { width: fit-content; max-width: 100%; }
   .account-list { display: grid; gap: 10px; padding-left: 1.2em; list-style: disc; }
@@ -115,12 +114,18 @@
     .profile-name[data-long="0"] { font-size: max(40px, min(22vw, 174vw / var(--letters))); }
     .year { padding-block: 40px; }
     .year-head { grid-template-columns: minmax(0, 1fr); }
-    .year-plot { grid-template-columns: 44px minmax(0, 1fr); row-gap: 8px; }
-    .year-plot > .year-weekdays:nth-child(3) { display: block; }
+    .year-plot { grid-template-columns: minmax(0, 1fr); row-gap: 20px; padding-left: 44px; }
+    .year-dots > span { right: calc(100% + 4px); }
+    .year-half + .year-half .year-dots > span { display: block; }
     .year-half:last-child { width: 96.3%; }
     .counts { padding-block: 40px; }
     .counts > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .year-quiet { stroke-width: 4.6; }
+    .year-months > .year-month-start { display: block; left: 0; }
+    .year-months > .year-month-last { display: none; }
+    .account-preview-page { min-height: 0; padding: 130px 20px 20px; }
+    .account-preview-page > svg { width: 220px; height: 220px; right: -30px; top: -56px; }
+    .profile-facts dl > div { grid-template-columns: 76px minmax(0, 1fr); }
     .profile-projects { padding-block: 40px; }
   }
   @media (width < 640px) {
@@ -129,5 +134,10 @@
     .site-links { gap: 0 14px; font-size: 16px; }
     .account-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .account-menu > summary { gap: 6px; }
+  }
+  @media (max-width: 359px) {
+    .site-header { gap: 0 10px; }
+    .site-logo { font-size: 18px; }
+    .site-links { gap: 0 10px; font-size: 15px; }
   }
 }

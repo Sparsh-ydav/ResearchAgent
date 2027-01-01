@@ -7,6 +7,7 @@ export type Entry = { id: string; title: string; number?: number; dots: number; 
 /** The paper's contents. Beside the text on wide screens, where it marks the section being read. */
 export function Contents({ entries, perDot }: { entries: Entry[]; perDot: number }) {
   const [current, setCurrent] = useState<string>();
+  const [all, setAll] = useState(false);
   const list = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -44,6 +45,11 @@ export function Contents({ entries, perDot }: { entries: Entry[]; perDot: number
     if (top < 48 || top > box.clientHeight - 72) box.scrollTop += top - box.clientHeight / 2;
   }, [current]);
 
+  useEffect(() => {
+    // The button that was pressed is gone, so carry on from the first section it brought.
+    if (all) list.current!.querySelector<HTMLElement>("li:nth-child(9) a")?.focus();
+  }, [all]);
+
   return (
     <nav ref={list} aria-labelledby="contents-heading" className="reading-contents">
       <h2 id="contents-heading" className="reading-contents-title">
@@ -63,7 +69,13 @@ export function Contents({ entries, perDot }: { entries: Entry[]; perDot: number
           </li>
         ))}
       </ol>
-      {perDot > 0 && <p className="reading-contents-key">One dot is {perDot === 1 ? "one word" : `${perDot} words`}.</p>}
+      {/* Only narrow screens cut a long list short (reading.css). */}
+      {entries.length > 10 && !all && (
+        <button type="button" className="reading-contents-more btn-secondary" onClick={() => setAll(true)}>
+          Show all {entries.length} sections
+        </button>
+      )}
+      {perDot > 0 && <p className="reading-contents-key">Each dot is up to {perDot.toLocaleString("en-GB")} words.</p>}
     </nav>
   );
 }

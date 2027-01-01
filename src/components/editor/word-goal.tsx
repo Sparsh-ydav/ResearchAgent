@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { setWordGoal } from "@/app/(app)/projects/[id]/paper/goal-actions";
 import { GOAL_DOTS, goalDots, parseGoal } from "@/lib/guides";
 import { wordLabel } from "@/lib/sections";
@@ -21,10 +21,16 @@ export function WordGoal({ sectionId, words, goal: stored, onChanged }: Props) {
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
 
+  // The form is gone once it closes, so the keyboard goes back to the button that opened it.
+  const closing = useRef(false);
+  useEffect(() => {
+    if (!editing && closing.current) opener.current?.focus();
+    closing.current = editing;
+  }, [editing]);
+
   function close() {
     setEditing(false);
     setError("");
-    requestAnimationFrame(() => opener.current?.focus());
   }
 
   async function save(next: number | null) {

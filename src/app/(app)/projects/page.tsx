@@ -27,7 +27,7 @@ const FEW = 6;
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const { supabase, user } = await getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=/projects");
 
   // RLS limits every one of these to the reader's projects, so nothing has to be asked per project.
   const [projectRows, members, sections, { data: unread }, { data: waiting }, { data: deleted }] = await Promise.all([
@@ -178,7 +178,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                       <ProjectUnread projectId={p.id} />
                       {summary && <strong>{summary}</strong>}
                     </p>
-                    <Link href={step.href} className="btn-outline project-step" aria-describedby={`p-${p.id}`}>
+                    <Link href={step.href} className="btn-outline project-step max-w-full whitespace-normal! py-2 leading-tight [overflow-wrap:anywhere]" aria-describedby={`p-${p.id}`}>
                       {step.verb}
                       {step.what && `: ${clip(step.what, 48)}`}
                     </Link>

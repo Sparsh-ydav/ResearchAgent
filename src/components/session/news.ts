@@ -1,6 +1,6 @@
 /** How the parts of a page, and the tabs of a browser, tell each other about the session. */
 
-/** On `window`: nothing can be saved from this page for now. */
+/** On `window`: nothing can be saved from this page for now. Its detail is true if nothing ever can, as after a guest account. */
 export const SIGNED_OUT = "researchmate:signed-out";
 /** On `window`: the same person is signed in again, so whatever was waiting can be sent. */
 export const SIGNED_IN_AGAIN = "researchmate:signed-in-again";

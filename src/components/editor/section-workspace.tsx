@@ -139,14 +139,28 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
 
   // What sticks below the bars needs to know how tall they are, and they grow with their contents.
   useEffect(() => {
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       for (const name of ["head", "bar"]) {
         const height = root.current?.querySelector<HTMLElement>(`.workspace-${name}`)?.offsetHeight ?? 0;
         root.current?.style.setProperty(`--${name}`, `${height}px`);
       }
+    };
+    // Until the top of the site has scrolled away, there is that much less room beside the text.
+    const lift = () => root.current?.style.setProperty("--lift", `${Math.max(0, root.current.getBoundingClientRect().top)}px`);
+    const observer = new ResizeObserver(() => {
+      measure();
+      lift();
     });
+    measure();
+    lift();
     root.current?.querySelectorAll(".workspace-head, .workspace-bar").forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    window.addEventListener("scroll", lift, { passive: true });
+    window.addEventListener("resize", lift);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", lift);
+      window.removeEventListener("resize", lift);
+    };
   }, []);
 
   const { threads, failed, unread, refresh: refreshComments, markRead } = useComments(supabase, section.id);
@@ -207,7 +221,16 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
     showPanel("comments");
   }
 
+  const [news, setNews] = useState("");
+  /** Where the sources lie over the text, one citation closes them and the writing goes on after it. */
+  function afterCiting(message: string) {
+    setSheet(null);
+    setNews(message);
+    requestAnimationFrame(() => editor?.commands.focus());
+  }
+
   function cite() {
+    setNews("");
     setSeenSources((n) => Math.max(n, 1) + 1);
     showPanel("sources");
   }
@@ -388,16 +411,16 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
     requestAnimationFrame(() => (back?.isConnected && back.offsetParent ? back.focus() : toText()));
   }
 
-  /** A menu over the text was open when the key went down. It closes first. */
-  const menuOpen = useRef(false);
+  /** What was open when the key went down: a menu over the text, a dialog or a sheet closes before focus mode ends. */
+  const openBefore = useRef(false);
   function onKey(event: KeyboardEvent) {
     const mod = event.ctrlKey || event.metaKey;
     if (event.key === "Escape") {
       // The editor claims every Escape, even one it has no use for.
       const inText = !!editor?.view.dom.contains(event.target as globalThis.Node);
-      if (shortcuts || (event.defaultPrevented && !inText) || menuOpen.current) return;
+      if (shortcuts || (event.defaultPrevented && !inText)) return;
       if (sheet) closeSheet();
-      else if (focusMode) toggleFocusMode(false);
+      else if (focusMode && !openBefore.current) toggleFocusMode(false);
     } else if (event.altKey && !mod && !event.shiftKey && (event.key === "PageDown" || event.key === "PageUp")) {
       const to = event.key === "PageDown" ? next : previous;
       event.preventDefault();
@@ -419,7 +442,7 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
   useEffect(() => {
     const listener = (event: KeyboardEvent) => latestKey.current(event);
     const before = () => {
-      menuOpen.current = !!document.querySelector(".slash-menu, .selection-menu");
+      openBefore.current = !!document.querySelector(".slash-menu, .selection-menu, .workspace-sheet, dialog[open]");
     };
     window.addEventListener("keydown", before, true);
     window.addEventListener("keydown", listener);
@@ -648,7 +671,7 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
                 id: "sources",
                 label: "Sources",
                 // Loaded when first looked at. "Cite" starts it afresh, with the keyboard in its search.
-                body: seenSources > 0 && <CitePanel key={seenSources} editor={editor} projectId={projectId} canEdit={!isProfessor} autoFocus={seenSources > 1} />,
+                body: seenSources > 0 && <CitePanel key={seenSources} editor={editor} projectId={projectId} canEdit={!isProfessor} autoFocus={seenSources > 1} onCited={beside ? undefined : afterCiting} />,
               },
               {
                 id: "versions",
@@ -656,8 +679,10 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
                 body: (
                   <>
                     <VersionControls sectionId={section.id} path={`${path(section.id)}/versions`} canSave={!isProfessor} session={session} />
-                    <div className="workspace-goal-phone">
+                    {/* What the bar below the text has no room for on a phone. */}
+                    <div className="workspace-goal-phone mt-6 border-t-2 border-ink pt-3">
                       <Goal editor={editor} section={facts} onChanged={refreshFacts} />
+                      <p className="mt-2">Here now: {here.length ? here.join(", ") : "Connecting…"}</p>
                     </div>
                     <dl className="workspace-facts">
                       <dt>Last edited</dt>
@@ -683,10 +708,13 @@ export function SectionWorkspace({ projectId, projectTitle, section, sections: i
         <button type="button" className="workspace-shortcuts btn-secondary text-base" onClick={() => setShortcuts(true)}>
           Shortcuts
         </button>
-        <button type="button" className="workspace-open-panel btn-secondary text-base" aria-expanded={sheet === "panel"} aria-controls="workspace-panel" onClick={(event) => openSheet("panel", event)}>
-          Comments, sources
+        <button type="button" aria-label="Comments, suggestions, sources and versions" className="workspace-open-panel btn-secondary text-base" aria-expanded={sheet === "panel"} aria-controls="workspace-panel" onClick={(event) => openSheet("panel", event)}>
+          Comments
         </button>
       </div>
+      <p role="status" className="sr-only">
+        {news}
+      </p>
       {editor && (
         <SelectionMenu editor={editor} canEdit={!isProfessor} onComment={comment} onImprove={isProfessor ? undefined : improve} onLink={isProfessor ? undefined : () => setLinking(true)} />
       )}

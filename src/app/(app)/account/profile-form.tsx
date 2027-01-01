@@ -115,7 +115,7 @@ export function ProfileForm({ id, saved }: { id: string; saved: Person }) {
           <p className="giant">{draft.name || "Your name"}</p>
           <ProfileFacts person={draft} />
         </div>
-        <p className="text-base">The disc is drawn from your account, so it is yours alone and never changes.</p>
+        <p className="text-base">The disc is drawn from your account. It stands beside your name everywhere, and never changes.</p>
       </section>
     </div>
   );

@@ -72,6 +72,9 @@
   .shortcuts-groups dd { flex: none; }
   .shortcuts kbd { display: inline-block; min-width: 28px; margin-left: 4px; padding: 0 6px 1px; border: 1.5px solid var(--color-ink); font-family: var(--font-sans); font-size: 15px; font-weight: 700; text-align: center; }
 
+  @media (width < 480px) {
+    .selection-menu button { padding-inline: 9px; }
+  }
   @media (width < 720px) {
     .shortcuts-groups { columns: 1; }
     .shortcuts-groups dl > div { flex-wrap: wrap; gap: 4px 16px; }

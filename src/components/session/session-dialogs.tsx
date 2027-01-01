@@ -81,7 +81,7 @@ function CopyWords() {
   const [result, setResult] = useState("");
   async function copy() {
     const words = wordsOnPage();
-    if (!words) return setResult("There are no words of yours on this page.");
+    if (!words) return setResult("There is no text of yours on this page.");
     try {
       await navigator.clipboard.writeText(words);
       setResult("Copied. Paste it into a document or an email to keep it.");
@@ -114,7 +114,7 @@ export function SignedOutDialog({ standing, owner, shown, onShow }: Props) {
   if (!shown) {
     return (
       <div role="region" aria-label="Signed out" className="session-strip">
-        <p>{other ? "Nothing on this page is saved: it belongs to another account." : "You're signed out. Nothing new is saved for now."}</p>
+        <p>{other ? "Nothing on this page is saved: this browser is signed in to another account." : "You're signed out. Nothing new is saved for now."}</p>
         <button type="button" className="btn-secondary" onClick={() => onShow(true)}>
           {email && !other ? "Sign in again" : "What you can do"}
         </button>

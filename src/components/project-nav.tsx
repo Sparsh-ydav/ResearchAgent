@@ -18,7 +18,12 @@ export function ProjectNav({ projectId, isProfessor, current, sourcesWaiting = 0
       {PAGES.filter((p) => !p.professor || isProfessor).map(({ page, path, label }) => (
         <Link key={page} href={`/projects/${projectId}${path}`} aria-current={page === current ? "page" : undefined}>
           {label}
-          {page === "sources" && sourcesWaiting > 0 && ` (${sourcesWaiting} waiting)`}
+          {page === "sources" && sourcesWaiting > 0 && (
+            <>
+              &nbsp;({sourcesWaiting}
+              <span className="max-sm:sr-only">&nbsp;waiting</span>)
+            </>
+          )}
         </Link>
       ))}
     </nav>

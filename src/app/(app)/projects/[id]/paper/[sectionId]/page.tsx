@@ -24,7 +24,7 @@ export default async function SectionPage({ params }: Params) {
   if (!UUID.test(id) || !UUID.test(sectionId)) notFound();
 
   const { supabase, user } = await getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(`/login?next=/projects/${id}/paper/${sectionId}`);
 
   // RLS returns nothing for non-members, so they get the same 404 as a missing section.
   const [projectRow, sectionRow, sectionRows, memberRows, { data: unread }, { data: waiting }] = await Promise.all([

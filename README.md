@@ -54,11 +54,18 @@ A project's page lists every section of the paper with its status, word count, l
 
 | Page | What it does |
 |------|--------------|
+| `/projects` | Your projects, and what is waiting for you in each |
+| `/projects/deleted` | Deleted projects, to restore or remove for good |
 | `/projects/[id]` | Progress of every section, live |
 | `/projects/[id]/paper/[sectionId]` | Students write, with autosave. Professors read the same text live and change its status |
 | `/projects/[id]/paper/[sectionId]/versions` | Earlier versions, what changed between them, and restoring one |
 | `/projects/[id]/sources` | PDFs, DOIs and web addresses. Professors approve or question each one, with a note |
+| `/projects/[id]/read` | The whole paper in reading order, to download as a PDF or a Word document |
+| `/projects/[id]/activity` | Everything recorded in the project, newest first |
+| `/projects/[id]/settings` | Details, members and invites, and deleting or leaving the project |
 | `/projects/[id]/viva` | Professors generate the viva package: the paper and its whole record as a PDF and a ZIP |
+| `/people/[userId]` | A person's profile and recorded work. Others see only the work in projects they share |
+| `/account` | Your own profile, and closing your account |
 
 A section goes from not started to drafting, ready for review and approved. Only a professor can approve, and only the version they have on screen. Editing an approved section moves it back to drafting.
 
@@ -303,8 +310,9 @@ erDiagram
 
 - Roles belong to a project, not an account: one person can be a professor on one project and a student on another.
 - Clients never write to `project_members`, `invites` or `activity_log` directly. Writes go through `SECURITY DEFINER` functions (`create_project`, `create_invite`, `accept_invite`). Each checks the caller's role and writes to the activity log in the same transaction.
-- Students can't change project settings. Nobody can delete a project, a membership or a log entry through the API.
-- `activity_log` is append-only in three ways: there is no update or delete policy, table privileges are revoked, and a trigger raises on `UPDATE`, `DELETE` and `TRUNCATE`, even for the table owner.
+- Students can't change project settings. Nobody can delete a log entry through the API.
+- A professor can delete a project, which hides it from everyone, and restore it. Only a project nobody else ever worked in can be removed for good, with its record and files. Closing an account does that to such projects. Students can leave and professors can remove them; what they wrote and the record of it stay.
+- `activity_log` is append-only in three ways: there is no update or delete policy, table privileges are revoked, and a trigger raises on `UPDATE`, `DELETE` and `TRUNCATE`, even for the table owner. The one exception is removing a project for good, as above.
 - Each log row stores `hash = sha256(prev_hash | canonical row)`, chained per project. `select * from verify_activity_chain('<project id>')` returns every broken link, so an empty result means the chain is intact. The viva package prints the latest hash to anchor it.
 - Invites are single use, bound to the invited email, and expire after 7 days. Only the token's hash is stored.
 - Clients only read `sections`, `section_steps` and `sources`. They write through `add_section`, `move_section`, `save_section_steps`, `set_section_status`, `add_source` and `review_source`, which check roles and write to the activity log like the functions above.
@@ -314,7 +322,7 @@ erDiagram
 - `ai_requests`, `ai_suggestions` and `ai_suggestion_decisions` are append-only. A decision is final. Only the server's secret key can store a suggestion, and only a professor can decide one.
 - `section_versions` is append-only. Each version records the edit it was taken at and the fingerprint of all edits up to there.
 - When someone last read a thread (`comment_reads`) is visible only to them and is not logged.
-- PDFs (up to 20 MB) are in a private Storage bucket. Only the project's members can open them, and nobody can replace or delete one through the API.
+- PDFs (up to 20 MB) are in a private Storage bucket. Only the project's members can open them, and nobody can replace or delete one through the API. The server deletes them when a project is removed for good.
 - Live updates use a private Realtime topic per project, open to its members only. Browsers can announce who is viewing, but only the database can announce edits.
 
 ## Project layout

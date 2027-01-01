@@ -62,9 +62,8 @@ export function StatusControls({ sectionId, status, written, isProfessor, sessio
 
   return (
     <section aria-label="Status" className="workspace-status">
-      <FormStatus error={result.error} success={result.to === status && !result.error ? `Changed to ${STATUS_LABELS[status].toLowerCase()}.` : undefined} />
       {isProfessor && (status === "not_started" || status === "drafting") && (
-        <p className="text-base">You can approve this section once the student marks it ready for review.</p>
+        <p className="text-base">You can approve it once the student marks it ready.</p>
       )}
       <h2 ref={heading} tabIndex={-1}>
         <span className="sr-only">Status: </span>
@@ -76,6 +75,7 @@ export function StatusControls({ sectionId, status, written, isProfessor, sessio
       {isProfessor && status === "ready_for_review" && button("approved", "Approve", MAIN)}
       {!isProfessor && (status === "not_started" || status === "drafting") && written && button("ready_for_review", "Mark ready for review", MAIN)}
       {!isProfessor && status === "ready_for_review" && button("drafting", "Back to drafting", "btn-secondary text-base")}
+      <FormStatus error={result.error} success={result.to === status && !result.error ? `Changed to ${STATUS_LABELS[status].toLowerCase()}.` : undefined} />
     </section>
   );
 }

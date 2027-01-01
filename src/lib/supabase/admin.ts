@@ -9,7 +9,7 @@ import { publicEnv } from "@/lib/env";
  */
 export function createAdminClient() {
   const key = process.env.SUPABASE_SECRET_KEY;
-  if (!key) throw new Error("Missing environment variable SUPABASE_SECRET_KEY. See .env.example.");
+  if (!key) throw new Error("Missing environment variable SUPABASE_SECRET_KEY. Set it in .env.local, or in the settings of the host.");
   return createClient<Database>(publicEnv.supabaseUrl(), key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });

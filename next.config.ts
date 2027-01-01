@@ -40,7 +40,7 @@ const nextConfig: NextConfig = {
   // pdfkit reads files that sit beside its own code, so it must not be bundled.
   serverExternalPackages: ["pdfkit"],
   // The viva package reads its fonts from disk while the app runs.
-  outputFileTracingIncludes: { "/projects/*/viva/package": ["./src/assets/fonts/*"] },
+  outputFileTracingIncludes: { "/projects/*/viva/package": ["./src/assets/fonts/*"], "/projects/*/download": ["./src/assets/fonts/*"] },
   headers: async () => [
     {
       source: "/:path*",

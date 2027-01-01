@@ -26,7 +26,7 @@ export function SectionGuide({ title, words, canEdit }: { title: string; words: 
             <li key={question}>{question}</li>
           ))}
         </ul>
-        <p>These are common questions, not rules. Your subject may do it another way.</p>
+        <p>These are common questions, not rules. Subjects differ.</p>
       </div>
     </details>
   );

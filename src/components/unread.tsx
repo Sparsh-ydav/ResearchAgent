@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { countUnread } from "@/lib/comments";
 import { createClient } from "@/lib/supabase/client";
@@ -20,10 +21,11 @@ const Counts = createContext<Record<string, number>>({});
 /** The most projects to listen to at once. Others are brought up to date when the page is looked at again. */
 const LIVE = 20;
 
-/** Keeps the unread badges in a list of projects up to date. */
+/** Keeps the unread badges in a list of projects, and the list itself, up to date. */
 export function UnreadProjects({ projectIds, initial, children }: { projectIds: string[]; initial: Record<string, number>; children: React.ReactNode }) {
   const [counts, setCounts] = useState(initial);
   const request = useRef(0);
+  const router = useRouter();
   const refresh = useCallback(async () => {
     const mine = ++request.current;
     const { data } = await createClient().rpc("unread_comments");
@@ -33,7 +35,13 @@ export function UnreadProjects({ projectIds, initial, children }: { projectIds: 
   const ids = projectIds.slice(0, LIVE).join();
   useEffect(() => {
     const leave = ids.split(",").filter(Boolean).map((id) =>
-      openProjectChannel(createClient(), id, { onEvent: (event) => void (event === "comments" && refresh()), onJoined: () => {} }),
+      openProjectChannel(createClient(), id, {
+        onEvent: (event) => {
+          if (event === "comments") void refresh();
+          else if (event === "project") router.refresh(); // deleted by someone else
+        },
+        onJoined: () => {},
+      }),
     );
     const onVisible = () => void (!document.hidden && refresh());
     onVisible(); // what was read or written since the server drew the page
@@ -42,7 +50,7 @@ export function UnreadProjects({ projectIds, initial, children }: { projectIds: 
       leave.forEach((close) => close());
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [ids, refresh]);
+  }, [ids, refresh, router]);
 
   return <Counts.Provider value={counts}>{children}</Counts.Provider>;
 }

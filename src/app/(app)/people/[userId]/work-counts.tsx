@@ -18,7 +18,7 @@ export function WorkCounts({ work }: { work: Work }) {
   const most = Math.max(...kinds.map((kind) => work[kind.key]));
   const perDot = Math.ceil(most / MOST_DOTS);
   // Few dots are large, many are small, and the fullest disc always fits its box.
-  const gap = Math.min(34, BOX / 2 / (Math.sqrt(most / perDot) + 0.5));
+  const gap = Math.min(34, BOX / 2 / (Math.sqrt(most / perDot) + 0.75));
 
   return (
     <section aria-labelledby="work-heading" className="counts">
@@ -29,7 +29,7 @@ export function WorkCounts({ work }: { work: Work }) {
         {kinds.map(({ key, one, many, pigment }) => {
           const n = work[key];
           const dots = Math.ceil(n / perDot);
-          const half = Math.ceil(gap * (Math.sqrt(dots) + 0.5));
+          const half = Math.ceil(gap * (Math.sqrt(dots) + 0.75));
           const d = Array.from({ length: dots }, (_, i) => {
             const far = gap * Math.sqrt(i + (dots === 1 ? 0 : 0.5));
             return `M${(far * Math.cos(i * GOLDEN)).toFixed(1)} ${(far * Math.sin(i * GOLDEN)).toFixed(1)}h0`;

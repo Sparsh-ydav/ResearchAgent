@@ -119,16 +119,13 @@ export const segmentText = (segments: Segment[]) => segments.map((s) => s.text).
 type Listed = { id: string; status: SourceStatus; withdrawn_at: string | null };
 
 /**
- * Each source's number in the reference list, given sources in the order they were added. The list
- * holds approved sources only; any other gets the number it will have once it is approved.
+ * Each source's number, given sources in the order they were added. Approved ones have their number
+ * in the reference list, which holds no others. The rest go on from there, so that no two are alike;
+ * their numbers are only right once they are approved.
  */
 export function citationNumbers(sources: Listed[]): Map<string, number> {
-  const numbers = new Map<string, number>();
-  let approved = 0;
-  for (const { id, status, withdrawn_at } of sources) {
-    if (withdrawn_at) continue;
-    numbers.set(id, approved + 1);
-    if (status === "approved") approved++;
-  }
-  return numbers;
+  const current = sources.filter((s) => !s.withdrawn_at);
+  const approved = current.filter((s) => s.status === "approved");
+  const others = current.filter((s) => s.status !== "approved");
+  return new Map([...approved, ...others].map(({ id }, i) => [id, i + 1]));
 }

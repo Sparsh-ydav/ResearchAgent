@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link, { useLinkStatus } from "next/link";
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
@@ -52,9 +53,22 @@ export function Outline({ projectId, sectionId, sections, unread, editor, onJump
   const live = useFromText(editor, wordsIn, saved);
   const headings = useFromText(editor, headingsIn, NO_HEADINGS, sameHeadings);
 
+  // In a long paper the open section may be far down the list.
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const scroller = list.current?.parentElement;
+      const item = list.current?.querySelector("[data-current]");
+      if (!scroller || !item) return;
+      const below = item.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+      if (below > 0) scroller.scrollTop += below + 80;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sectionId]);
+
   return (
     <>
-      <ol aria-label="Sections of the paper" className="outline-list">
+      <ol ref={list} aria-label="Sections of the paper" className="outline-list">
         {sections.map((section, i) => {
           const current = section.id === sectionId;
           const words = current && editor ? live : section.word_count;
@@ -90,7 +104,7 @@ export function Outline({ projectId, sectionId, sections, unread, editor, onJump
                   {headings.map(({ level, text }, at) => (
                     <li key={at}>
                       <button type="button" onClick={() => onJump(at)} data-level={level}>
-                        {text || "Heading without words"}
+                        <span>{text || "Heading without words"}</span>
                       </button>
                     </li>
                   ))}

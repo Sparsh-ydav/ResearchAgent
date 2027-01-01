@@ -123,7 +123,8 @@ const RIGHTS: [task: string, professor: string, student: string][] = [
   ["Invite a student", "Yes, by email", "No"],
   ["See the project and who is on it", "Yes", "Yes"],
   ["See another student’s project", "Only if they are on it", "No"],
-  ["Delete a project or its history", "No", "No"],
+  ["Delete a project", "Yes, and can restore it", "No"],
+  ["Delete anything from its history", "No", "No"],
 ];
 
 /** Specimen log. Each hash is the real SHA-256 of the previous hash plus the row. */

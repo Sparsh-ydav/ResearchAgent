@@ -61,7 +61,11 @@ export function SessionWatch({ userId, email }: { userId: string; email: string 
       setShown(true);
       setWelcome(back);
       clearTimeout(hideWelcome);
-      if (!back) return say(SIGNED_OUT);
+      if (!back) {
+        const forGood = !email || (next.is === "other" && next.sameAddress);
+        window.dispatchEvent(new CustomEvent(SIGNED_OUT, { detail: forGood }));
+        return;
+      }
       returnedAt = Date.now();
       hideWelcome = setTimeout(() => setWelcome(false), 6_000);
       say(SIGNED_IN_AGAIN);

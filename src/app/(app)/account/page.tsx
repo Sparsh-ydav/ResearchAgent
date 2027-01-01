@@ -30,12 +30,12 @@ export default async function AccountPage() {
         <h1 className="giant sheet-title">Your account</h1>
         <div className="sheet-work">
           {email ? (
-            <p className="max-w-[48ch]">
-              Your name and profile are shown to the people you share a project with, and to nobody else.{" "}
-              <Link href={`/people/${user.id}`} className="btn-secondary">
+            <>
+              <p className="max-w-[48ch]">Your name and profile are shown to the people you share a project with, and to nobody else.</p>
+              <Link href={`/people/${user.id}`} className="btn-secondary mt-2">
                 See your profile
               </Link>
-            </p>
+            </>
           ) : (
             <>
               <p className="max-w-[52ch]">

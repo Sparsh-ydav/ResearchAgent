@@ -3,7 +3,7 @@ import { formatDate } from "@/lib/format";
 
 const COLOUR = Object.fromEntries(ACTIVITY_KINDS.map((k) => [k.kind, k.colour])) as Record<ActivityKind, string>;
 const STEP = 10;
-const ROWS = 14;
+const ROWS = 20;
 const HEIGHT = ROWS * STEP + 4;
 
 /** Work per day as stacks of dots, today at the right. The same numbers follow as a table. */

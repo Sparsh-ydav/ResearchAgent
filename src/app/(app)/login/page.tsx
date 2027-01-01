@@ -19,7 +19,7 @@ const LINK_PROBLEMS: Record<string, string> = {
 
 /** What the button that leads on is called. */
 function onward(next: string): string {
-  if (next === "/projects") return "Go to your projects";
+  if (/^\/projects(\?|$)/.test(next)) return "Go to your projects";
   return next.startsWith("/invite/") ? "Go to your invite" : "Go back to your page";
 }
 
@@ -37,7 +37,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   if (user && !user.is_anonymous) {
     return (
-      <Sheet figure={0} title="You’re signed in">
+      <Sheet figure={0} title="Signed in">
         <div className="space-y-6">
           <p className="max-w-[48ch] [overflow-wrap:anywhere]">
             {LINK_PROBLEMS[error] && "That link can't be used any more, but you don't need it. "}

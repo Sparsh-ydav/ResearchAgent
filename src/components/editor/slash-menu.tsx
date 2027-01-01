@@ -145,6 +145,17 @@ export function SlashMenu({ editor, onCite }: { editor: Editor; onCite(): void }
   const ref = useFloating<HTMLDivElement>(editor, shown ? { from: now.from, to: now.from, prefer: "below" } : null);
   const count = now?.names.length;
 
+  // Where there is little room the list scrolls, and the arrow keys have to bring it along.
+  const active = now?.active;
+  useEffect(() => {
+    const list = ref.current;
+    const option = list?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (!list || !option) return;
+    const [over, under] = [option.offsetTop - list.scrollTop, option.offsetTop + option.offsetHeight - list.scrollTop - list.clientHeight];
+    if (over < 0) list.scrollTop += over;
+    else if (under > 0) list.scrollTop += under;
+  }, [ref, active, shown]);
+
   return (
     <>
       <p role="status" className="sr-only">

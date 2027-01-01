@@ -11,22 +11,26 @@ const isMac = () => /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 function groups(mac: boolean, canEdit: boolean): Group[] {
   const mod = mac ? "Command" : "Ctrl";
   const alt = mac ? "Option" : "Alt";
-  const comments: Group = { name: "Comments", shortcuts: [{ does: "Comment on the selected words, or go to the comment at the cursor", keys: [[mod, alt, "M"]] }] };
-  const toolbar: Group = {
+  const comments: Group = { name: "Comments", shortcuts: [{ does: "Comment, or open the comment at the cursor", keys: [[mod, alt, "M"]] }] };
+  const around: Group = {
     name: "Moving around",
     shortcuts: [
-      { does: "From the text to the toolbar", keys: [["Shift", "Tab"]] },
-      { does: "Between the buttons of the toolbar", keys: [["Left"], ["Right"]] },
-      ...(canEdit ? [{ does: "From the list of sources back to the text", keys: [["Esc"]] }] : []),
+      { does: "Next section", keys: [[alt, "Page Down"]] },
+      { does: "Previous section", keys: [[alt, "Page Up"]] },
+      { does: "Along the toolbar", keys: [["Left"], ["Right"]] },
+      ...(canEdit ? [{ does: "From the sources back to the text", keys: [["Esc"]] }] : []),
+      { does: "Leave focus mode", keys: [["Esc"]] },
+      { does: "Show this list", keys: [[mod, "/"]] },
     ],
   };
-  if (!canEdit) return [comments, toolbar];
+  if (!canEdit) return [comments, around];
   return [
     {
       name: "Words",
       shortcuts: [
         { does: "Bold", keys: [[mod, "B"]] },
         { does: "Italic", keys: [[mod, "I"]] },
+        { does: "Link", keys: [[mod, "K"]] },
         { does: "Undo", keys: [[mod, "Z"]] },
         { does: "Redo", keys: mac ? [[mod, "Shift", "Z"]] : [[mod, "Y"], [mod, "Shift", "Z"]] },
         { does: "New line in the same paragraph", keys: [["Shift", "Enter"]] },
@@ -57,7 +61,7 @@ function groups(mac: boolean, canEdit: boolean): Group[] {
       ],
     },
     comments,
-    toolbar,
+    around,
   ];
 }
 

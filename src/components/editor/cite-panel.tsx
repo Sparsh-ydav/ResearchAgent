@@ -15,7 +15,14 @@ import { CITATION_STYLE_LABELS } from "@/lib/validation";
 import { useLoaded } from "./use-loaded";
 
 type Source = Database["public"]["Tables"]["sources"]["Row"];
-type Props = { editor: Editor | null; projectId: string; canEdit: boolean; autoFocus?: boolean };
+type Props = {
+  editor: Editor | null;
+  projectId: string;
+  canEdit: boolean;
+  autoFocus?: boolean;
+  /** A citation is in the text. Whoever closes the panel then has to pass this on to screen readers. */
+  onCited?(news: string): void;
+};
 
 /** Where a citation goes: at the cursor, after any selected words. Null if no text can go there. */
 function insertAt(editor: Editor): number | null {
@@ -63,7 +70,7 @@ function lastWords(editor: Editor): string {
 const Cited = ({ segments }: { segments: Segment[] }) => segments.map(({ text, italic }, i) => (italic ? <em key={i}>{text}</em> : <span key={i}>{text}</span>));
 
 /** The project's sources, to cite in the text. Someone who can't write reads how each one is cited. */
-export function CitePanel({ editor, projectId, canEdit, autoFocus }: Props) {
+export function CitePanel({ editor, projectId, canEdit, autoFocus, onCited }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const load = useCallback(async () => {
     const [{ data: project }, sources] = await Promise.all([
@@ -104,7 +111,7 @@ export function CitePanel({ editor, projectId, canEdit, autoFocus }: Props) {
           </Link>
         </p>
       )}
-      {data && hasSources && <Sources {...data} editor={editor} canEdit={canEdit} search={search} />}
+      {data && hasSources && <Sources {...data} editor={editor} canEdit={canEdit} search={search} onCited={onCited} />}
       <div className="cite-foot">
         <button type="button" className="btn-secondary" onClick={() => void refresh()}>
           Refresh the list
@@ -119,15 +126,15 @@ export function CitePanel({ editor, projectId, canEdit, autoFocus }: Props) {
   );
 }
 
-type SourcesProps = { style: CitationStyleEnum; sources: Source[]; editor: Editor | null; canEdit: boolean; search: React.RefObject<HTMLInputElement | null> };
+type SourcesProps = { style: CitationStyleEnum; sources: Source[]; editor: Editor | null; canEdit: boolean; search: React.RefObject<HTMLInputElement | null>; onCited: Props["onCited"] };
 
-function Sources({ style, sources, editor, canEdit, search }: SourcesProps) {
+function Sources({ style, sources, editor, canEdit, search, onCited }: SourcesProps) {
   const id = useId();
   const list = useRef<HTMLUListElement>(null);
   const [query, setQuery] = useState("");
   const [narrative, setNarrative] = useState(false);
   const [pages, setPages] = useState("");
-  const [result, setResult] = useState<{ text: string; failed?: boolean } | null>(null);
+  const [result, setResult] = useState<{ text: string; after?: string; failed?: boolean } | null>(null);
   const place = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? { after: lastWords(e), editable: e.isEditable } : null) });
 
   const numbers = useMemo(() => citationNumbers(sources), [sources]);
@@ -155,8 +162,10 @@ function Sources({ style, sources, editor, canEdit, search }: SourcesProps) {
   function cite(segments: Segment[]) {
     if (!editor || editor.isDestroyed) return;
     if (!insert(editor, segments)) return setResult({ text: "The citation couldn't be added. Click in the text first, then try again.", failed: true });
-    setResult({ text: `${segmentText(segments)} added to the text.` });
+    const news = `${segmentText(segments)} added to the text.`;
+    setResult({ text: news, after: lastWords(editor) });
     setPages("");
+    onCited?.(news);
   }
 
   const both = hasNarrative(style);
@@ -209,14 +218,14 @@ function Sources({ style, sources, editor, canEdit, search }: SourcesProps) {
         </div>
       )}
 
-      {canEdit && place && (
+      {canEdit && place && !(result && result.after === place.after) && (
         <p className="cite-place">
           {place.after ? (
             <>
               Goes after <q>{place.after}</q>
             </>
           ) : (
-            "Goes at the start of the paragraph with the cursor."
+            "Goes at the start of the paragraph."
           )}
         </p>
       )}
@@ -261,7 +270,7 @@ function Sources({ style, sources, editor, canEdit, search }: SourcesProps) {
 
       {numbered && (
         <p className="cite-note">
-          Numbers follow the reference list, which holds approved sources in the order they were added. A source that isn&apos;t approved shows the number it will get. Numbers shift when a source is approved or withdrawn, and the text doesn&apos;t change by itself, so check them before you finish.
+          Numbers follow the reference list, which holds approved sources in the order they were added. Sources that aren&apos;t approved get the next numbers for now. A number can shift when a source is approved or withdrawn, and the text doesn&apos;t change by itself, so check the numbers before you finish.
         </p>
       )}
       {!numbered && canEdit && entries.some(({ cited }) => cited.asTyped) && (

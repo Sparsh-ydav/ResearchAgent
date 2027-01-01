@@ -109,7 +109,7 @@ export function yearOf(work: Day[], today: Date): Year {
 
 /** The amount the largest dot stands for: a round number at or above the busiest day. */
 export function dotScale(busiest: number): number {
-  for (let ten = 10; ; ten *= 10) for (const step of [1, 2, 5]) if (busiest <= step * ten) return step * ten;
+  for (let ten = 10; ; ten *= 10) for (const step of [1, 1.5, 2, 3, 4, 5, 6, 8]) if (busiest <= step * ten) return step * ten;
 }
 
 /** Three round amounts for the legend, smallest first. */

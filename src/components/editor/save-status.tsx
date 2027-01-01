@@ -16,6 +16,7 @@ function describe(status: SyncStatus | null, signedOut: boolean): string {
 /** Shows whether the text is saved. Screen readers hear only when saving stops working, and when it works again. */
 export function SaveStatus({ status, onRetry, onSetAside }: { status: SyncStatus | null; onRetry(): void; onSetAside(): void }) {
   const [lapsed, setLapsed] = useState(false);
+  const [forGood, setForGood] = useState(false);
   const signedOut = lapsed || (!!status?.refused && /expired/.test(status.refused));
   const text = describe(status, signedOut);
   const trouble = !!status && status.unsent && (status.failing || status.refused !== null || signedOut);
@@ -37,7 +38,10 @@ export function SaveStatus({ status, onRetry, onSetAside }: { status: SyncStatus
     retry.current = onRetry;
   });
   useEffect(() => {
-    const out = () => setLapsed(true);
+    const out = (event: Event) => {
+      setLapsed(true);
+      setForGood((event as CustomEvent<boolean>).detail);
+    };
     const back = () => setLapsed(false);
     window.addEventListener(SIGNED_OUT, out);
     window.addEventListener(SIGNED_IN_AGAIN, back);
@@ -73,7 +77,7 @@ export function SaveStatus({ status, onRetry, onSetAside }: { status: SyncStatus
         <>
           {signedOut ? (
             <button type="button" className="btn-secondary" onClick={() => window.dispatchEvent(new Event(ASK_TO_SIGN_IN))}>
-              Sign in again
+              {forGood ? "What you can do" : "Sign in again"}
             </button>
           ) : (
             <button type="button" className="btn-secondary" onClick={onRetry}>
@@ -88,7 +92,11 @@ export function SaveStatus({ status, onRetry, onSetAside }: { status: SyncStatus
           <span className="w-full pb-2">
             {signedOut ? "You're signed out. " : status.refused && `${status.refused} `}
             {status.refused && !signedOut && "If trying again doesn't help, set these edits aside: you go back to the last saved text, with your words beside it to copy. "}
-            {status.kept ? `Your edits are kept in this browser until ${signedOut ? "you sign in again" : "they are saved"}.` : "This browser can't keep a copy of your edits. Leave this page open."}
+            {forGood && signedOut
+              ? "These edits can't be saved any more. Copy the ones you need."
+              : status.kept
+                ? `Your edits are kept in this browser until ${signedOut ? "you sign in again" : "they are saved"}.`
+                : "This browser can't keep a copy of your edits. Leave this page open."}
           </span>
         </>
       )}

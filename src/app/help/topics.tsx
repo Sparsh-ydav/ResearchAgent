@@ -30,7 +30,7 @@ const STUDENTS: Topic[] = [
           an empty paragraph you can also type / and choose from a list.
         </p>
         <ul>
-          <li>The outline beside the text lists every section, and the headings of the one you are in.</li>
+          <li>The outline beside the text lists every section, and the headings of the one you are in. On a phone, press “Outline”.</li>
           <li>“What to write here” has questions that a section like this usually answers.</li>
           <li>“Focus” hides everything but the text. Press Esc to come back.</li>
         </ul>
@@ -310,7 +310,7 @@ const PROFESSORS: Topic[] = [
   },
 ];
 
-const PEOPLE = ["help-page-person-1", "help-page-person-2", "help-page-person-3", "help-page-person-4", "help-page-person-5"];
+const PEOPLE = ["help-page-person-1", "help-page-person-2", "help-page-person-3", "help-page-person-4"];
 
 const EVERYONE: Topic[] = [
   {

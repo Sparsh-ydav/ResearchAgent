@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Node } from "@tiptap/pm/model";
 import { PaperText } from "@/components/paper-text";
+import { ProjectNav } from "@/components/project-nav";
 import { titleSize } from "@/components/sheet";
 import { WordDiff } from "@/components/word-diff";
 import { formatDateTime } from "@/lib/format";
@@ -33,10 +34,10 @@ export default async function VersionsPage({ params, searchParams }: Props) {
   if (!UUID.test(id) || !UUID.test(sectionId)) notFound();
 
   const { supabase, user } = await getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(`/login?next=/projects/${id}/paper/${sectionId}/versions`);
 
   // RLS returns nothing for non-members, so they get the same 404 as a missing section.
-  const [sectionRow, memberRows, versionRows] = await Promise.all([
+  const [sectionRow, memberRows, versionRows, { data: waiting }] = await Promise.all([
     supabase.from("sections").select("title, content").eq("id", sectionId).eq("project_id", id).maybeSingle(),
     supabase.from("project_members").select("role, user_id, users(display_name, email)").eq("project_id", id),
     supabase
@@ -44,13 +45,16 @@ export default async function VersionsPage({ params, searchParams }: Props) {
       .select("id, number, reason, restored_from, status, author_id, created_at, word_count")
       .eq("section_id", sectionId)
       .order("number", { ascending: false }),
+    supabase.rpc("waiting_for_me"),
   ]);
   const [section, members, versions] = [rows(sectionRow), rows(memberRows), rows(versionRows)];
   if (!section) notFound();
 
   const here = `/projects/${id}/paper/${sectionId}`;
   const people = (members ?? []).map((m) => ({ user_id: m.user_id, name: memberName(m.users) }));
-  const isStudent = members?.find((m) => m.user_id === user.id)?.role === "student";
+  const role = members?.find((m) => m.user_id === user.id)?.role;
+  const isStudent = role === "student";
+  const sourcesWaiting = waiting?.find((w) => w.project_id === id && w.kind === "source")?.waiting ?? 0;
   const numberOf = (versionId: string | null) => versions?.find((x) => x.id === versionId)?.number;
   const label = (x: NonNullable<typeof versions>[number]) => reasonLabel(x.reason, x.status, numberOf(x.restored_from));
 
@@ -67,6 +71,7 @@ export default async function VersionsPage({ params, searchParams }: Props) {
   return (
     <>
       <LiveVersions projectId={id} sectionId={sectionId} />
+      <ProjectNav projectId={id} isProfessor={role === "professor"} current="paper" sourcesWaiting={sourcesWaiting} />
       <div className="px-(--edge) pb-8 pt-6">
         <Link href={here} className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4 [overflow-wrap:anywhere] hover:text-blue">
           {section.title}

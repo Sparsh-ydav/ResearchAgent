@@ -72,7 +72,7 @@ export default async function ActivityPage({ params, searchParams }: Props) {
     <>
       {!before && <LiveRefresh projectId={project.id} on={["steps", "sections", "sources", "comments", "suggestions", "versions"]} />}
       <ProjectHead open={open} current="activity" title="Activity">
-        <p className="mt-2 max-w-[48ch]">Everything that was done in this project, and by whom. Nobody can change or delete it.</p>
+        <p className="mt-2 max-w-[48ch]">Everything that was done in this project, and by whom. An entry can never be changed.</p>
       </ProjectHead>
 
       <div className="grow bg-stock px-(--edge) pb-20 pt-12">
@@ -116,12 +116,12 @@ export default async function ActivityPage({ params, searchParams }: Props) {
             <h2 id={`day-${day}`}>{longDay(day)}</h2>
             <ol>
               {own.map((entry) => {
-                const text = sentence(entry, names);
+                const text = sentence(entry, names).replace(/^a former/, "A former"); // never touch someone's name
                 return (
                   <li key={entry.id} className="activity-entry">
                     <time dateTime={entry.created_at}>{time(entry.created_at)}</time>
                     <span aria-hidden="true" className="activity-dot" style={{ background: kindOf(entry.event_type).colour }} />
-                    <p>{text.charAt(0).toUpperCase() + text.slice(1)}</p>
+                    <p>{text}</p>
                   </li>
                 );
               })}
@@ -133,7 +133,7 @@ export default async function ActivityPage({ params, searchParams }: Props) {
             Older
           </Link>
         )}
-        <p className="mt-10 text-base">Times are in UTC. Writing is recorded once every 15 minutes for each section, not at every key.</p>
+        <p className="mt-10 text-base">Times are in UTC. Edits to a section appear at most once every 15 minutes.</p>
       </div>
     </>
   );

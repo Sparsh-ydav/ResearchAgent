@@ -139,7 +139,10 @@ export default async function ReadPage({ params }: Params) {
                 <div className="reading-body">
                   {!doc ? (
                     <p role="alert" className="font-bold text-red-800">
-                      The stored text of this section is damaged, so it can&apos;t be shown here. Open the section and go back to an earlier version.
+                      The stored text of this section is damaged, so it can&apos;t be shown here. The other sections are not affected.{" "}
+                      <Link href={`/projects/${id}/paper/${section.id}/versions`} prefetch={false} className="underline underline-offset-4">
+                        Read its earlier versions
+                      </Link>
                     </p>
                   ) : written ? (
                     <PaperText doc={doc} inner />

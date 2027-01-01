@@ -15,7 +15,7 @@ export default async function DonePage({ searchParams }: { searchParams: Promise
   const { user } = await getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
   return (
-    <Sheet figure={0} title="You’re signed in">
+    <Sheet figure={0} title="Signed in">
       <Done next={next} userId={user.id} />
     </Sheet>
   );
