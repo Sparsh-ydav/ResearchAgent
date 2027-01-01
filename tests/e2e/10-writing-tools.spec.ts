@@ -169,13 +169,10 @@ test("selected words get their tools, without doubling them for screen readers",
   await page.keyboard.type("Soil recovers slowly");
   const menu = page.getByTestId("selection-menu");
   await expect(menu).toHaveCount(0);
-  // Nobody presses two keys within a few milliseconds, and the editor reads the cursor in between.
-  const selectLine = async () => {
-    await page.keyboard.press(TEXT_START);
-    await page.waitForTimeout(80);
-    await page.keyboard.press(SELECT_TO_LINE_END);
-  };
-  await selectLine();
+  // For 200 ms after the text gets the focus, ProseMirror takes a jump to its start for a browser fault and undoes it.
+  await page.waitForTimeout(250);
+  await page.keyboard.press(TEXT_START);
+  await page.keyboard.press(SELECT_TO_LINE_END);
   await expect(menu).toBeVisible();
   await expect(menu).toHaveAttribute("aria-hidden", "true");
   await expect(page.getByRole("button", { name: "Comment", exact: true })).toHaveCount(1);
@@ -187,7 +184,8 @@ test("selected words get their tools, without doubling them for screen readers",
   await expect(menu).toHaveCount(0);
 
   await page.keyboard.press(LINE_END);
-  await selectLine();
+  await page.keyboard.press(TEXT_START);
+  await page.keyboard.press(SELECT_TO_LINE_END);
   await menu.getByText("Comment").click();
   await expect(page.getByLabel("New comment")).toBeFocused();
 });

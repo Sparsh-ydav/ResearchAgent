@@ -54,7 +54,7 @@ select results_eq(
   $$ values (tests.val('s1'), 'One', 'First', 'model-1', 'rejected', 'No', tests.val('student'), tests.val('prof')), (tests.val('s2'), 'three', null, null, null, null, tests.val('student'), null) $$,
   'every AI request, including one that was never answered');
 select results_eq(
-  $$ select t ->> 'quoted_text', c ->> 'body', c ->> 'author_id' from jsonb_array_elements(tests.viva('{comments}')) t, jsonb_array_elements(t -> 'comments') c $$,
+  $$ select t ->> 'quoted_text', c ->> 'body', c ->> 'author_id' from jsonb_array_elements(tests.viva('{comments}')) t, jsonb_array_elements(t -> 'comments') c order by 2 desc $$,
   $$ values (' two ', 'Why two?', tests.val('prof')), (' two ', 'Why not?', tests.val('student')) $$, 'and every comment in its thread');
 
 -- An empty project still makes a package.
