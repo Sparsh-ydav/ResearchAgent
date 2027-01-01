@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
 import { unstable_rethrow } from "next/navigation";
+import { useEarlySubmit } from "./use-early-submit";
 
 type Failure = { error?: string };
 
@@ -13,6 +14,7 @@ type Failure = { error?: string };
 export function useKeptForm<S extends Failure>(action: (previous: S, form: FormData) => Promise<S>, initial: S) {
   const form = useRef<HTMLFormElement>(null);
   const sent = useRef(false);
+  const waits = useEarlySubmit(form);
   const [state, run, pending] = useActionState<S, FormData>(async (previous, data) => {
     try {
       return await action(previous, data);
@@ -31,6 +33,7 @@ export function useKeptForm<S extends Failure>(action: (previous: S, form: FormD
     pending,
     form,
     formProps: {
+      ...waits,
       ref: form,
       noValidate: true,
       onSubmit(event: React.FormEvent<HTMLFormElement>) {

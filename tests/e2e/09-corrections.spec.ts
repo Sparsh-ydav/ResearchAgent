@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { createProjectWithStudent, newUserPage, test, uniqueEmail } from "./helpers";
 
 test("a form with a mistake keeps what was typed, and goes to the mistake", async ({ browser }) => {
@@ -110,4 +110,47 @@ test("a signed-in person whose session ends is asked to sign in, not turned into
   await page.goto("/projects");
   await expect(page).toHaveURL(/\/login\?.*error=session/);
   await expect(page.getByText("Your session has ended.")).toBeVisible();
+});
+
+/** A connection so slow that the scripts come long after the page. Returns what lets them through. */
+async function holdScripts(page: Page) {
+  let release = () => {};
+  const arrived = new Promise<void>((resolve) => (release = resolve));
+  await page.context().route(/_next\/static\/chunks/, async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  return release;
+}
+
+test("the sign-in form can be filled in and sent before the scripts have arrived", async ({ page }) => {
+  const release = await holdScripts(page);
+  const email = uniqueEmail("early");
+  await page.goto("/login", { waitUntil: "commit" });
+  await page.getByLabel("Student").check();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL("/login");
+  release();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+});
+
+test("a form sent before the page's scripts have arrived keeps what was typed, and is sent once they have", async ({ page }) => {
+  await page.goto("/projects"); // opens the guest account
+  await expect(page).toHaveURL("/projects");
+  const release = await holdScripts(page);
+
+  await page.goto("/projects/new", { waitUntil: "commit" });
+  await page.getByLabel("Title").fill("Typed early");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL("/projects/new"); // not loaded again, and nothing in the address
+  await expect(page.getByLabel("Title")).toHaveValue("Typed early");
+  release();
+  await expect(page.getByRole("heading", { name: "Typed early" })).toBeVisible();
+
+  await page.goto("/projects");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(1); // sent once
 });

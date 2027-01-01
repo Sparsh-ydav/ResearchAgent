@@ -5,7 +5,8 @@ import { flushSync } from "react-dom";
 import { FormStatus } from "@/components/form-status";
 import type { SourceKind } from "@/lib/database.types";
 import { parseSourceInput, pdfProblem, type SourceErrors } from "@/lib/sources";
-import { createClient } from "@/lib/supabase/client";
+import { useEarlySubmit } from "@/components/use-early-submit";
+import { clientLater } from "@/lib/supabase/later";
 import { addSource, type AddSourceState } from "./actions";
 
 const KINDS: { kind: SourceKind; label: string }[] = [
@@ -19,6 +20,7 @@ const OFFLINE = "We couldn't reach the server. Check your connection and try aga
 /** Guests can't store files, so they add sources by DOI or address. */
 export function AddSourceForm({ projectId, canUpload }: { projectId: string; canUpload: boolean }) {
   const form = useRef<HTMLFormElement>(null);
+  const waits = useEarlySubmit(form);
   // A file that is stored but not yet listed, so trying again doesn't upload it twice.
   const stored = useRef<{ file: File; path: string } | null>(null);
   const [kind, setKind] = useState<SourceKind>(canUpload ? "pdf" : "doi");
@@ -31,8 +33,7 @@ export function AddSourceForm({ projectId, canUpload }: { projectId: string; can
   async function upload(file: File): Promise<{ path: string } | { error: string }> {
     if (stored.current?.file === file) return stored.current;
     const path = `${projectId}/${crypto.randomUUID()}.pdf`;
-    const { error } = await createClient()
-      .storage.from("sources")
+    const { error } = await (await clientLater()).storage.from("sources")
       .upload(path, file, { contentType: "application/pdf" });
     if (error) {
       if (/size/i.test(error.message)) return { error: "That file is larger than 20 MB." };
@@ -99,7 +100,7 @@ export function AddSourceForm({ projectId, canUpload }: { projectId: string; can
     );
 
   return (
-    <form ref={form} onSubmit={onSubmit} className="space-y-5" noValidate aria-labelledby="add-heading" aria-busy={!!pending}>
+    <form ref={form} {...waits} onSubmit={onSubmit} className="space-y-7" noValidate aria-labelledby="add-heading" aria-busy={!!pending}>
       <fieldset disabled={!!pending}>
         <legend className="label">What are you adding?</legend>
         <div className="mt-1 flex flex-wrap gap-x-7">
@@ -123,7 +124,7 @@ export function AddSourceForm({ projectId, canUpload }: { projectId: string; can
       </fieldset>
       <input type="hidden" name="kind" value={kind} />
 
-      <div key={round} className="space-y-5">
+      <div key={round} className="space-y-7">
         {kind === "pdf" && (
           <div>
             <label htmlFor="source-file" className="label">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useEarlySubmit } from "@/components/use-early-submit";
 import { RoleChoice } from "@/components/role-choice";
 import { parseRole, type UsualRole } from "@/lib/usual-role";
 
@@ -58,6 +59,14 @@ export function SignInForm({ next, address, canRemember, askRole, button = "Emai
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+
+  const waits = useEarlySubmit(form);
+  // What was filled in before the scripts arrived.
+  useEffect(() => {
+    if (field.current?.value) setEmail(field.current.value);
+    const chosen = form.current?.querySelector<HTMLInputElement>("[name=role]:checked");
+    if (chosen) setRole(parseRole(chosen.value));
+  }, []);
 
   useEffect(() => {
     const before = canRemember && remembered(ADDRESS);
@@ -123,7 +132,7 @@ export function SignInForm({ next, address, canRemember, askRole, button = "Emai
 
   if (sentTo) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         {!inDialog && (
           <h2 ref={heading} tabIndex={-1} className="part-title mb-3! outline-none">
             Check your email
@@ -166,8 +175,9 @@ export function SignInForm({ next, address, canRemember, askRole, button = "Emai
   return (
     <form
       ref={form}
+      {...waits}
       noValidate
-      className="space-y-4"
+      className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
         void send();

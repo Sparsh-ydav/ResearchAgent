@@ -10,6 +10,9 @@
 body { @apply bg-ground text-ink font-sans text-lg antialiased; }
 :focus-visible { outline: 3px solid var(--color-blue); outline-offset: 3px; }
 
+/* Pressed before the page was ready; it is sent by itself in a moment (use-early-submit.ts). */
+form[data-sending] [type="submit"] { opacity: 0.6; cursor: wait; }
+
 @utility btn-primary {
   @apply inline-flex min-h-12 items-center justify-center whitespace-nowrap bg-ink px-6 text-lg font-bold text-stock hover:bg-blue disabled:cursor-not-allowed disabled:opacity-60;
 }
@@ -20,11 +23,11 @@ body { @apply bg-ground text-ink font-sans text-lg antialiased; }
   @apply inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap font-bold underline decoration-2 underline-offset-4 hover:text-blue;
 }
 @utility input {
-  @apply block min-h-12 w-full border-2 border-ink bg-stock px-3 py-2 text-lg text-ink aria-[invalid=true]:border-red-700;
+  @apply block min-h-13 w-full border-2 border-ink bg-stock px-4 py-2.5 text-lg text-ink aria-[invalid=true]:border-red-700;
 }
 @utility label {
-  @apply block font-bold;
+  @apply mb-1.5 block font-bold;
 }
 @utility field-error {
-  @apply mt-1 text-base font-bold text-red-800;
+  @apply mt-2 text-base font-bold text-red-800;
 }
